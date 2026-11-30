@@ -300,6 +300,41 @@
     let phaserGame = null;
     let currentScene = null;
     let verifiedTeacherPin = '';
+    let knownPlayersBuffer = {}; // Speichert Spieler schon während Phaser noch lädt!
+
+    // Socket-Listener global registrieren, damit keine Spieler beim Laden verloren gehen
+    socket.on('currentPlayers', (players) => {
+      knownPlayersBuffer = { ...players };
+      if (currentScene && currentScene.syncAllPlayers) {
+        currentScene.syncAllPlayers(knownPlayersBuffer);
+      }
+    });
+
+    socket.on('newPlayer', (p) => {
+      knownPlayersBuffer[p.id] = p;
+      if (currentScene && currentScene.addOtherOwl) {
+        currentScene.addOtherOwl(p);
+      }
+    });
+
+    socket.on('playerMoved', (data) => {
+      if (knownPlayersBuffer[data.id]) {
+        knownPlayersBuffer[data.id].x = data.x;
+        knownPlayersBuffer[data.id].y = data.y;
+        knownPlayersBuffer[data.id].zone = data.zone;
+      }
+      if (currentScene && currentScene.handleRemoteMove) {
+        currentScene.handleRemoteMove(data);
+      }
+    });
+
+    socket.on('playerDisconnected', (id) => {
+      delete knownPlayersBuffer[id];
+      if (currentScene && currentScene.otherPlayers && currentScene.otherPlayers[id]) {
+        currentScene.otherPlayers[id].destroy();
+        delete currentScene.otherPlayers[id];
+      }
+    });
 
     function syncKeyboardFocus() {
       if (!currentScene || !currentScene.input || !currentScene.input.keyboard) return;
@@ -433,6 +468,7 @@
       }
       socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
       currentScene.buildWorldMap();
+      currentScene.syncAllPlayers(knownPlayersBuffer);
     }
 
     function openQuest(quest) {
@@ -565,8 +601,6 @@
       return true;
     }
 
-    // Zerschneidet das 4-Richtungs-Spritesheet (owl_sheet.png) in 4 Einzelframes:
-    // Frame 0 = Vorne (Down), 1 = Hinten (Up), 2 = Rechts (Right), 3 = Links (Left)
     function prepare4WayOwlSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_owl_sheet', 'owl_sheet_clean')) return false;
       const tex = scene.textures.get('owl_sheet_clean');
@@ -814,14 +848,34 @@
         syncKeyboardFocus();
       });
 
-      socket.on('currentPlayers', (players) => {
-        Object.values(players).forEach(p => { if (p.id !== socket.id) this.addOtherOwl(p); });
-      });
-      socket.on('newPlayer', (p) => this.addOtherOwl(p));
-      socket.on('playerMoved', (data) => {
-        const other = this.otherPlayers[data.id];
+      this.addOtherOwl = (p) => {
+        if (!p || p.id === socket.id) return;
+        if (this.otherPlayers[p.id]) {
+          this.otherPlayers[p.id].setPosition(p.x, p.y);
+          this.otherPlayers[p.id].zone = p.zone;
+          this.otherPlayers[p.id].setVisible(p.zone === myPlayer.zone);
+          return;
+        }
+        const owl = createOwlContainer(this, p.x, p.y, p);
+        owl.zone = p.zone;
+        owl.setVisible(p.zone === myPlayer.zone);
+        this.otherPlayers[p.id] = owl;
+      };
+
+      this.syncAllPlayers = (playersMap) => {
+        Object.values(playersMap).forEach(p => {
+          if (p.id !== socket.id) this.addOtherOwl(p);
+        });
+      };
+
+      this.handleRemoteMove = (data) => {
+        if (data.id === socket.id) return;
+        let other = this.otherPlayers[data.id];
+        if (!other && knownPlayersBuffer[data.id]) {
+          this.addOtherOwl(knownPlayersBuffer[data.id]);
+          other = this.otherPlayers[data.id];
+        }
         if (other) {
-          // Blickrichtung der Mitspielerinnen aus der Bewegung ableiten
           const dx = data.x - other.x;
           const dy = data.y - other.y;
           if (this.has4WayOwl) {
@@ -835,10 +889,13 @@
           other.zone = data.zone;
           other.setVisible(data.zone === myPlayer.zone);
         }
-      });
-      socket.on('playerDisconnected', (id) => {
-        if (this.otherPlayers[id]) { this.otherPlayers[id].destroy(); delete this.otherPlayers[id]; }
-      });
+      };
+
+      // Jetzt, wo Phaser 100% geladen ist, alle vorhandenen Spieler vom Server abholen!
+      this.syncAllPlayers(knownPlayersBuffer);
+      socket.emit('requestPlayers');
+      // Eigene Startposition an alle senden
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
 
       socket.on('playerChatted', (data) => {
         const log = document.getElementById('chat-log');
@@ -873,14 +930,6 @@
         allQuests = [...BASE_QUESTS, ...customList];
         this.buildWorldMap();
       });
-
-      this.addOtherOwl = (p) => {
-        if (this.otherPlayers[p.id]) return;
-        const owl = createOwlContainer(this, p.x, p.y, p);
-        owl.zone = p.zone;
-        owl.setVisible(p.zone === myPlayer.zone);
-        this.otherPlayers[p.id] = owl;
-      };
     }
 
     function updateScene(time) {
@@ -910,7 +959,6 @@
       if (vx !== 0 || vy !== 0) {
         this.myOwl.sprite.y = Math.sin(time * 0.018) * 3;
 
-        // 4-Richtungs-Frame wechseln: 0=Vorne, 1=Hinten, 2=Rechts, 3=Links
         if (this.has4WayOwl) {
           if (vy > 0) this.myOwl.sprite.setFrame(0);
           else if (vy < 0) this.myOwl.sprite.setFrame(1);
