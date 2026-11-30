@@ -301,12 +301,23 @@
     let currentScene = null;
     let verifiedTeacherPin = '';
     let knownPlayersBuffer = {};
-    let parkedCarPos = { x: 920, y: 660 };
+    let sharedCarState = { zone: 'marktplatz', x: 920, y: 660, dir: 2, driverId: null, driverName: null };
 
     socket.on('connect', () => {
       if (myPlayer) {
         myPlayer.id = socket.id;
+        myPlayer.inCar = false;
         socket.emit('rejoinGame', myPlayer);
+      }
+    });
+
+    socket.on('carUpdated', (car) => {
+      sharedCarState = { ...car };
+      if (myPlayer) {
+        myPlayer.inCar = (sharedCarState.driverId === socket.id);
+      }
+      if (currentScene && currentScene.syncSharedCarVisuals) {
+        currentScene.syncSharedCarVisuals();
       }
     });
 
@@ -450,6 +461,7 @@
         myPlayer.dir = 0;
         myPlayer.inCar = false;
         villageData = res.villageProgress;
+        if (res.sharedCar) sharedCarState = { ...res.sharedCar };
         if (res.customQuests) allQuests = [...BASE_QUESTS, ...res.customQuests];
         document.getElementById('login-modal').style.display = 'none';
         document.getElementById('game-wrapper').style.display = 'block';
@@ -486,19 +498,13 @@
 
     function changeZone(newZone) {
       if (!myPlayer || !currentScene) return;
-      if (myPlayer.inCar) {
-        myPlayer.inCar = false;
-        if (currentScene.myOwl && currentScene.myOwl.carSprite) {
-          currentScene.myOwl.carSprite.setVisible(false);
-        }
-      }
       myPlayer.zone = (newZone === 'baumhaus') ? ('baumhaus_' + myPlayer.name) : newZone;
       myPlayer.x = 780;
       myPlayer.y = 660;
       if (currentScene.myOwl) {
         currentScene.myOwl.setPosition(myPlayer.x, myPlayer.y);
       }
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
       currentScene.buildWorldMap();
       currentScene.syncAllPlayers(knownPlayersBuffer);
     }
@@ -608,9 +614,6 @@
       }, () => { alert('Quest gespeichert!'); document.getElementById('tq-story').value = ''; });
     }
 
-    // ============================================================================
-    // TRANSPARENZ-FILTER & 4-RICHTUNGS-SPRITESHEET ZERLEGER
-    // ============================================================================
     function makeBackgroundTransparent(scene, sourceKey, targetKey) {
       if (!scene.textures.exists(sourceKey)) return false;
       const srcImg = scene.textures.get(sourceKey).getSourceImage();
@@ -633,7 +636,6 @@
       return true;
     }
 
-    // Zerlegt owl_sheet.png (4 Ansichten nebeneinander: 0=Vorne, 1=Hinten, 2=Rechts, 3=Links)
     function prepare4WayOwlSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_owl_sheet', 'owl_sheet_clean')) return false;
       const tex = scene.textures.get('owl_sheet_clean');
@@ -647,8 +649,6 @@
       return true;
     }
 
-    // Zerlegt car_sheet.png passend zum Layout:
-    // Oben links = Vorne (0), Oben Mitte = Hinten (1), Oben Rechts = Rechts (2), Unten Rechts = Links (3)
     function prepare4WayCarSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_car_sheet', 'car_sheet_clean')) return false;
       const tex = scene.textures.get('car_sheet_clean');
@@ -657,13 +657,9 @@
       const h = src.height;
       const halfH = Math.floor(h / 2);
 
-      // Frame 0: Vorne (oben links)
       tex.add(0, 0, 0, 0, Math.floor(w * 0.28), halfH);
-      // Frame 1: Hinten (oben Mitte)
       tex.add(1, 0, Math.floor(w * 0.28), 0, Math.floor(w * 0.27), halfH);
-      // Frame 2: Rechts (oben rechts)
       tex.add(2, 0, Math.floor(w * 0.55), 0, Math.floor(w * 0.45), halfH);
-      // Frame 3: Links (unten rechts)
       tex.add(3, 0, Math.floor(w * 0.55), halfH, Math.floor(w * 0.45), halfH);
       return true;
     }
@@ -778,9 +774,6 @@
       return key;
     }
 
-    // ============================================================================
-    // PHASER 3 GAME ENGINE
-    // ============================================================================
     function startPhaser() {
       const config = {
         type: Phaser.AUTO,
@@ -839,7 +832,6 @@
 
         if (this.has4WayCar) {
           owlContainer.carSprite.setFrame(dir);
-          // Breite anpassen (Vorne/Hinten sind schmaler als Rechts/Links)
           if (dir === 0 || dir === 1) {
             owlContainer.carSprite.setDisplaySize(64, 72);
           } else {
@@ -851,34 +843,53 @@
         }
       };
 
+      // Synchronisiert das einzige geparkte Auto für alle sichtbar auf dem Marktplatz
+      this.syncSharedCarVisuals = () => {
+        if (!myPlayer) return;
+        const isFreeOnMarktplatz = (myPlayer.zone === 'marktplatz' && !sharedCarState.driverId);
+
+        if (this.parkedCar) {
+          this.parkedCar.setPosition(sharedCarState.x, sharedCarState.y);
+          this.parkedCar.setDepth(sharedCarState.y);
+          if (this.has4WayCar) {
+            const d = sharedCarState.dir || 2;
+            this.parkedCar.setFrame(d);
+            if (d === 0 || d === 1) this.parkedCar.setDisplaySize(64, 72);
+            else this.parkedCar.setDisplaySize(102, 58);
+          }
+          this.parkedCar.setVisible(isFreeOnMarktplatz);
+        }
+        if (this.carHintText) {
+          this.carHintText.setPosition(sharedCarState.x, sharedCarState.y - 44);
+          this.carHintText.setDepth(sharedCarState.y + 1);
+          this.carHintText.setVisible(isFreeOnMarktplatz);
+        }
+        if (this.myOwl) {
+          this.applyCarVisuals(this.myOwl, myPlayer.dir || 2, sharedCarState.driverId === socket.id);
+        }
+      };
+
+      // Fragt beim Server das Ein- oder Aussteigen in das einzige Cabrio an
       this.toggleCar = () => {
         if (!myPlayer || myPlayer.zone !== 'marktplatz') return;
-        if (!myPlayer.inCar) {
-          if (!this.parkedCar || !this.parkedCar.visible) return;
-          const dist = Phaser.Math.Distance.Between(this.myOwl.x, this.myOwl.y, this.parkedCar.x, this.parkedCar.y);
-          if (dist < 115) {
-            myPlayer.inCar = true;
-            this.myOwl.setPosition(this.parkedCar.x, this.parkedCar.y);
-            this.applyCarVisuals(this.myOwl, myPlayer.dir || 2, true);
-            this.parkedCar.setVisible(false);
-            if (this.carHintText) this.carHintText.setVisible(false);
-            socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: true });
+        socket.emit('toggleSharedCar', (res) => {
+          if (!res) return;
+          if (!res.success) {
+            const log = document.getElementById('chat-log');
+            const line = document.createElement('div');
+            line.innerHTML = `<em style="color:#c0392b;">${res.reason}</em>`;
+            log.appendChild(line);
+            log.scrollTop = log.scrollHeight;
+            return;
           }
-        } else {
-          myPlayer.inCar = false;
-          this.applyCarVisuals(this.myOwl, myPlayer.dir || 2, false);
-          parkedCarPos = { x: Math.round(this.myOwl.x), y: Math.round(this.myOwl.y) };
-          if (this.parkedCar) {
-            this.parkedCar.setPosition(parkedCarPos.x, parkedCarPos.y);
-            if (this.has4WayCar) this.parkedCar.setFrame(2);
-            this.parkedCar.setVisible(true);
+          myPlayer.inCar = res.inCar;
+          if (res.inCar && res.car) {
+            myPlayer.x = res.car.x;
+            myPlayer.y = res.car.y;
+            this.myOwl.setPosition(myPlayer.x, myPlayer.y);
           }
-          if (this.carHintText) {
-            this.carHintText.setPosition(parkedCarPos.x, parkedCarPos.y - 44);
-            this.carHintText.setVisible(true);
-          }
-          socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
-        }
+          this.syncSharedCarVisuals();
+        });
       };
 
       this.input.keyboard.on('keydown-SPACE', () => {
@@ -951,16 +962,16 @@
 
           if (myPlayer.zone === 'marktplatz') {
             const carTex = this.has4WayCar ? 'car_sheet_clean' : 'car_clean';
-            this.parkedCar = this.add.sprite(parkedCarPos.x, parkedCarPos.y, carTex, this.has4WayCar ? 2 : undefined);
-            this.parkedCar.setDisplaySize(102, 58).setDepth(parkedCarPos.y);
+            this.parkedCar = this.add.sprite(sharedCarState.x, sharedCarState.y, carTex, this.has4WayCar ? (sharedCarState.dir || 2) : undefined);
+            this.parkedCar.setDisplaySize(102, 58).setDepth(sharedCarState.y);
             this.parkedCar.setInteractive({ useHandCursor: true });
             this.parkedCar.on('pointerdown', () => this.toggleCar());
-            this.parkedCar.setVisible(!myPlayer.inCar);
 
-            this.carHintText = this.add.text(parkedCarPos.x, parkedCarPos.y - 44, '🚗 Cabrio [Leertaste]', {
+            this.carHintText = this.add.text(sharedCarState.x, sharedCarState.y - 44, '🚗 Cabrio [Leertaste]', {
               fontSize: '11px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000', strokeThickness: 3
-            }).setOrigin(0.5).setDepth(parkedCarPos.y + 1);
-            this.carHintText.setVisible(!myPlayer.inCar);
+            }).setOrigin(0.5).setDepth(sharedCarState.y + 1);
+
+            this.syncSharedCarVisuals();
           }
         }
 
@@ -1009,7 +1020,7 @@
         const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
         const targetZone = p.zone || 'marktplatz';
         const dir = p.dir || 0;
-        const inCar = !!p.inCar;
+        const inCar = (sharedCarState.driverId === p.id) || !!p.inCar;
 
         if (this.otherPlayers[p.id]) {
           this.otherPlayers[p.id].setPosition(p.x, p.y);
@@ -1068,7 +1079,8 @@
           if (this.has4WayOwl) {
             other.sprite.setFrame(dir);
           }
-          this.applyCarVisuals(other, dir, !!data.inCar);
+          const inCar = (sharedCarState.driverId === data.id) || !!data.inCar;
+          this.applyCarVisuals(other, dir, inCar);
 
           const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
           const targetZone = data.zone || 'marktplatz';
@@ -1080,8 +1092,9 @@
       };
 
       this.syncAllPlayers(knownPlayersBuffer);
+      this.syncSharedCarVisuals();
       socket.emit('requestPlayers');
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
 
       socket.on('playerChatted', (data) => {
         const log = document.getElementById('chat-log');
@@ -1135,8 +1148,8 @@
         return;
       }
 
-      // Doppelte Geschwindigkeit im Cabrio (420 statt 200)!
-      const speed = myPlayer.inCar ? 420 : 200;
+      const amIDriver = (sharedCarState.driverId === socket.id);
+      const speed = amIDriver ? 420 : 200;
       let vx = 0, vy = 0;
 
       if (this.cursors.left.isDown || this.keyA.isDown) vx = -speed;
@@ -1160,7 +1173,7 @@
         else if (vx < 0) dir = 3;
         myPlayer.dir = dir;
 
-        if (myPlayer.inCar) {
+        if (amIDriver) {
           this.applyCarVisuals(this.myOwl, dir, true);
           this.myOwl.carSprite.y = 12 + Math.sin(time * 0.05) * 1.5;
           this.myOwl.sprite.y = -10 + Math.sin(time * 0.05) * 1.5;
@@ -1181,12 +1194,11 @@
           x: myPlayer.x,
           y: myPlayer.y,
           zone: myPlayer.zone,
-          dir: myPlayer.dir,
-          inCar: !!myPlayer.inCar
+          dir: myPlayer.dir
         });
       } else {
-        this.myOwl.sprite.y = myPlayer.inCar ? -10 : 0;
-        if (myPlayer.inCar) this.myOwl.carSprite.y = 12;
+        this.myOwl.sprite.y = amIDriver ? -10 : 0;
+        if (amIDriver) this.myOwl.carSprite.y = 12;
       }
 
       this.myOwl.setDepth(this.myOwl.y);
