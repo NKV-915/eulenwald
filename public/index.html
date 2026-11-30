@@ -302,7 +302,6 @@
     let verifiedTeacherPin = '';
     let knownPlayersBuffer = {};
 
-    // Falls Socket.io sich nach kurzer Pause neu verbindet, Spielstand sofort wiederherstellen
     socket.on('connect', () => {
       if (myPlayer) {
         myPlayer.id = socket.id;
@@ -325,10 +324,22 @@
     });
 
     socket.on('playerMoved', (data) => {
-      if (knownPlayersBuffer[data.id]) {
+      if (!knownPlayersBuffer[data.id]) {
+        knownPlayersBuffer[data.id] = {
+          id: data.id,
+          name: data.name || 'Eule',
+          x: data.x,
+          y: data.y,
+          zone: data.zone || 'marktplatz',
+          featherColor: 'brown',
+          scarfColor: 'green',
+          hatType: 'none'
+        };
+      } else {
         knownPlayersBuffer[data.id].x = data.x;
         knownPlayersBuffer[data.id].y = data.y;
         knownPlayersBuffer[data.id].zone = data.zone;
+        if (data.name) knownPlayersBuffer[data.id].name = data.name;
       }
       if (currentScene && currentScene.handleRemoteMove) {
         currentScene.handleRemoteMove(data);
@@ -428,6 +439,7 @@
       }, (res) => {
         if (!res.success) { alert(res.error); return; }
         myPlayer = res.player;
+        myPlayer.zone = myPlayer.zone || 'marktplatz';
         myPlayer.x = 780;
         myPlayer.y = 660;
         villageData = res.villageProgress;
@@ -583,9 +595,6 @@
       }, () => { alert('Quest gespeichert!'); document.getElementById('tq-story').value = ''; });
     }
 
-    // ============================================================================
-    // TRANSPARENZ-FILTER & 4-RICHTUNGS-SPRITESHEET ZERLEGER
-    // ============================================================================
     function makeBackgroundTransparent(scene, sourceKey, targetKey) {
       if (!scene.textures.exists(sourceKey)) return false;
       const srcImg = scene.textures.get(sourceKey).getSourceImage();
@@ -715,9 +724,6 @@
       return key;
     }
 
-    // ============================================================================
-    // PHASER 3 GAME ENGINE
-    // ============================================================================
     function startPhaser() {
       const config = {
         type: Phaser.AUTO,
@@ -772,40 +778,40 @@
         this.npcSprites = [];
 
         if (myPlayer.zone.startsWith('baumhaus_')) {
-          const bg = this.add.tileSprite(800, 600, 1600, 1200, 'tile_wood');
+          const bg = this.add.tileSprite(800, 600, 1600, 1200, 'tile_wood').setDepth(0);
           this.worldGroup.add(bg);
-          const rug = this.add.rectangle(800, 620, 260, 160, 0x96281b).setStrokeStyle(6, 0xf1c40f);
+          const rug = this.add.rectangle(800, 620, 260, 160, 0x96281b).setStrokeStyle(6, 0xf1c40f).setDepth(1);
           this.worldGroup.add(rug);
 
           (myPlayer.furniture || []).forEach((item, idx) => {
             const fx = 620 + (idx % 4) * 110;
             const fy = 480 + Math.floor(idx / 4) * 120;
-            const box = this.add.rectangle(fx, fy, 64, 64, 0x5c3a21).setStrokeStyle(3, 0xf3e5ab);
+            const box = this.add.rectangle(fx, fy, 64, 64, 0x5c3a21).setStrokeStyle(3, 0xf3e5ab).setDepth(2);
             const lbl = this.add.text(fx, fy, item.label, {
               fontSize: '11px', fontStyle: 'bold', color: '#fff', align: 'center', wordWrap: { width: 60 }
-            }).setOrigin(0.5);
+            }).setOrigin(0.5).setDepth(3);
             this.worldGroup.add(box);
             this.worldGroup.add(lbl);
           });
         } else {
           const groundKey = (myPlayer.zone === 'Schneeeulen') ? 'tile_snow' : 'tile_grass';
-          const ground = this.add.tileSprite(800, 600, 1600, 1200, groundKey);
+          const ground = this.add.tileSprite(800, 600, 1600, 1200, groundKey).setDepth(0);
           this.worldGroup.add(ground);
 
-          const roadV = this.add.tileSprite(800, 600, 128, 1200, 'tile_cobble');
-          const roadH = this.add.tileSprite(800, 600, 1600, 128, 'tile_cobble');
-          const plaza = this.add.tileSprite(800, 600, 320, 320, 'tile_cobble');
+          const roadV = this.add.tileSprite(800, 600, 128, 1200, 'tile_cobble').setDepth(1);
+          const roadH = this.add.tileSprite(800, 600, 1600, 128, 'tile_cobble').setDepth(1);
+          const plaza = this.add.tileSprite(800, 600, 320, 320, 'tile_cobble').setDepth(1);
           this.worldGroup.add(roadV); this.worldGroup.add(roadH); this.worldGroup.add(plaza);
 
           const fountain = this.obstacles.create(800, 580, 'fountain_clean');
-          fountain.setDisplaySize(130, 130);
+          fountain.setDisplaySize(130, 130).setDepth(580);
           fountain.setBodySize(84, 70);
           fountain.refreshBody();
 
           const vLevel = (villageData[myPlayer.zone] && villageData[myPlayer.zone].level) || 1;
           const placeHouse = (x, y) => {
             const h = this.obstacles.create(x, y, 'house_clean');
-            h.setDisplaySize(190, 170);
+            h.setDisplaySize(190, 170).setDepth(y);
             h.setBodySize(140, 80).setOffset(25, 70);
             h.refreshBody();
           };
@@ -820,7 +826,7 @@
           ];
           treeCoords.forEach(([tx, ty]) => {
             const t = this.obstacles.create(tx, ty, 'tree_clean');
-            t.setDisplaySize(115, 130);
+            t.setDisplaySize(115, 130).setDepth(ty);
             t.setBodySize(40, 30).setOffset(38, 85);
             t.refreshBody();
           });
@@ -833,6 +839,7 @@
             scarfColor: 'red',
             hatType: 'wizard'
           });
+          npc.setDepth(q.y);
           npc.setSize(48, 56);
           npc.setInteractive({ useHandCursor: true });
           npc.on('pointerdown', () => openQuest(q));
@@ -843,6 +850,7 @@
       this.buildWorldMap();
 
       this.myOwl = createOwlContainer(this, myPlayer.x, myPlayer.y, myPlayer);
+      this.myOwl.setDepth(myPlayer.y);
       this.physics.world.enable(this.myOwl);
       this.myOwl.body.setSize(26, 20).setOffset(-13, 10);
       this.myOwl.body.setCollideWorldBounds(true);
@@ -857,10 +865,8 @@
 
       this.addOtherOwl = (p) => {
         if (!p || p.id === socket.id) return;
-        // Verhindert, dass man sich selbst als "anderen Spieler" sieht
-        if (myPlayer && p.name.toLowerCase() === myPlayer.name.toLowerCase()) return;
+        if (myPlayer && p.name && p.name.toLowerCase() === myPlayer.name.toLowerCase()) return;
 
-        // Entfernt alte Doppelgänger desselben Namens, falls eine alte ID noch herumliegt
         Object.keys(this.otherPlayers).forEach(existingId => {
           if (existingId !== p.id && this.otherPlayers[existingId].playerName === p.name) {
             this.otherPlayers[existingId].destroy();
@@ -868,21 +874,25 @@
           }
         });
 
+        const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
+        const targetZone = p.zone || 'marktplatz';
+
         if (this.otherPlayers[p.id]) {
           this.otherPlayers[p.id].setPosition(p.x, p.y);
-          this.otherPlayers[p.id].zone = p.zone;
-          this.otherPlayers[p.id].setVisible(p.zone === myPlayer.zone);
+          this.otherPlayers[p.id].setDepth(p.y);
+          this.otherPlayers[p.id].zone = targetZone;
+          this.otherPlayers[p.id].setVisible(targetZone === currentZone);
           return;
         }
         const owl = createOwlContainer(this, p.x, p.y, p);
         owl.playerName = p.name;
-        owl.zone = p.zone;
-        owl.setVisible(p.zone === myPlayer.zone);
+        owl.zone = targetZone;
+        owl.setDepth(p.y);
+        owl.setVisible(targetZone === currentZone);
         this.otherPlayers[p.id] = owl;
       };
 
       this.syncAllPlayers = (playersMap) => {
-        // Entfernt Spieler, die nicht mehr auf dem Server aktiv sind
         Object.keys(this.otherPlayers).forEach(existingId => {
           if (!playersMap[existingId]) {
             this.otherPlayers[existingId].destroy();
@@ -900,8 +910,17 @@
         if (myPlayer && data.name && data.name.toLowerCase() === myPlayer.name.toLowerCase()) return;
 
         let other = this.otherPlayers[data.id];
-        if (!other && knownPlayersBuffer[data.id]) {
-          this.addOtherOwl(knownPlayersBuffer[data.id]);
+        if (!other) {
+          this.addOtherOwl(knownPlayersBuffer[data.id] || {
+            id: data.id,
+            name: data.name || 'Eule',
+            x: data.x,
+            y: data.y,
+            zone: data.zone || 'marktplatz',
+            featherColor: 'brown',
+            scarfColor: 'green',
+            hatType: 'none'
+          });
           other = this.otherPlayers[data.id];
         }
         if (other) {
@@ -914,9 +933,12 @@
               other.sprite.setFrame(dy > 0 ? 0 : 1);
             }
           }
+          const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
+          const targetZone = data.zone || 'marktplatz';
           other.setPosition(data.x, data.y);
-          other.zone = data.zone;
-          other.setVisible(data.zone === myPlayer.zone);
+          other.setDepth(data.y);
+          other.zone = targetZone;
+          other.setVisible(targetZone === currentZone);
         }
       };
 
