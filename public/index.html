@@ -190,7 +190,7 @@
     <!-- TIBIA CHAT -->
     <div id="chat-box">
       <div id="chat-log">
-        <div><strong>System:</strong> Steuere mit WASD/Pfeilen. Klicke unten ins Feld oder drücke ENTER zum Chatten.</div>
+        <div><strong>System:</strong> Steuere mit WASD/Pfeilen. Drücke <strong>LEERTASTE</strong> beim Auto auf dem Marktplatz zum Ein-/Aussteigen!</div>
       </div>
       <input type="text" id="chat-input" placeholder="Schreibe auf Deutsch (Enter zum Senden)..." maxlength="90">
     </div>
@@ -301,6 +301,7 @@
     let currentScene = null;
     let verifiedTeacherPin = '';
     let knownPlayersBuffer = {};
+    let parkedCarPos = { x: 920, y: 660 }; // Standard-Parkplatz des Autos auf dem Marktplatz
 
     socket.on('connect', () => {
       if (myPlayer) {
@@ -332,6 +333,7 @@
           y: data.y,
           zone: data.zone || 'marktplatz',
           dir: data.dir || 0,
+          inCar: !!data.inCar,
           featherColor: 'brown',
           scarfColor: 'green',
           hatType: 'none'
@@ -341,6 +343,7 @@
         knownPlayersBuffer[data.id].y = data.y;
         knownPlayersBuffer[data.id].zone = data.zone;
         knownPlayersBuffer[data.id].dir = data.dir || 0;
+        knownPlayersBuffer[data.id].inCar = !!data.inCar;
         if (data.name) knownPlayersBuffer[data.id].name = data.name;
       }
       if (currentScene && currentScene.handleRemoteMove) {
@@ -445,6 +448,7 @@
         myPlayer.x = 780;
         myPlayer.y = 660;
         myPlayer.dir = 0;
+        myPlayer.inCar = false;
         villageData = res.villageProgress;
         if (res.customQuests) allQuests = [...BASE_QUESTS, ...res.customQuests];
         document.getElementById('login-modal').style.display = 'none';
@@ -482,13 +486,20 @@
 
     function changeZone(newZone) {
       if (!myPlayer || !currentScene) return;
+      // Beim Zonenwechsel steigt man automatisch aus dem Auto aus
+      if (myPlayer.inCar) {
+        myPlayer.inCar = false;
+        if (currentScene.myOwl && currentScene.myOwl.carSprite) {
+          currentScene.myOwl.carSprite.setVisible(false);
+        }
+      }
       myPlayer.zone = (newZone === 'baumhaus') ? ('baumhaus_' + myPlayer.name) : newZone;
       myPlayer.x = 780;
       myPlayer.y = 660;
       if (currentScene.myOwl) {
         currentScene.myOwl.setPosition(myPlayer.x, myPlayer.y);
       }
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
       currentScene.buildWorldMap();
       currentScene.syncAllPlayers(knownPlayersBuffer);
     }
@@ -693,6 +704,38 @@
         ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(56, 56, 36, 0, Math.PI * 2); ctx.fill();
         tex.refresh();
       }
+
+      // 16-Bit Pixel-Art Roter Oldtimer-Cabrio (falls assets/car.png noch nicht geladen wurde)
+      if (!scene.textures.exists('car_clean')) {
+        const tex = scene.textures.createCanvas('car_clean', 96, 56);
+        const ctx = tex.context;
+        // Bodenschatten
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(8, 44, 80, 10);
+        // Karosserie (rotes Retro-Cabrio)
+        ctx.fillStyle = '#c0392b';
+        ctx.fillRect(10, 24, 76, 18);
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(14, 20, 68, 8);
+        // Windschutzscheibe & Sitzbank
+        ctx.fillStyle = '#81ecec';
+        ctx.fillRect(54, 12, 6, 12);
+        ctx.fillStyle = '#6d4c41';
+        ctx.fillRect(28, 16, 22, 8);
+        // Scheinwerfer & Stoßstange
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(82, 26, 6, 6);
+        ctx.fillStyle = '#bdc3c7';
+        ctx.fillRect(6, 36, 84, 5);
+        // Räder
+        ctx.fillStyle = '#1e272e';
+        ctx.beginPath(); ctx.arc(26, 42, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(70, 42, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ecf0f1';
+        ctx.beginPath(); ctx.arc(26, 42, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(70, 42, 4, 0, Math.PI * 2); ctx.fill();
+        tex.refresh();
+      }
     }
 
     function getFallbackOwlTexture(scene, featherCode, scarfCode, hatType) {
@@ -748,6 +791,7 @@
       this.load.image('raw_house', 'assets/house.png');
       this.load.image('raw_fountain', 'assets/fountain.png');
       this.load.image('raw_tree', 'assets/tree.png');
+      this.load.image('raw_car', 'assets/car.png');
     }
 
     function createScene() {
@@ -757,6 +801,7 @@
       makeBackgroundTransparent(this, 'raw_house', 'house_clean');
       makeBackgroundTransparent(this, 'raw_fountain', 'fountain_clean');
       makeBackgroundTransparent(this, 'raw_tree', 'tree_clean');
+      makeBackgroundTransparent(this, 'raw_car', 'car_clean');
 
       generateFallbackTextures(this);
 
@@ -764,6 +809,8 @@
       this.worldGroup = this.add.group();
       this.obstacles = this.physics.add.staticGroup();
       this.npcSprites = [];
+      this.parkedCar = null;
+      this.carHintText = null;
 
       this.physics.world.setBounds(0, 0, 1600, 1200);
       this.cameras.main.setBounds(0, 0, 1600, 1200);
@@ -773,12 +820,55 @@
       this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A, false);
       this.keyS = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S, false);
       this.keyD = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D, false);
+      this.keySpace = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
+
+      // Funktion zum Ein- & Aussteigen ins Marktplatz-Auto
+      this.toggleCar = () => {
+        if (!myPlayer || myPlayer.zone !== 'marktplatz') return;
+        if (!myPlayer.inCar) {
+          // Prüfen, ob man nah genug am geparkten Auto steht
+          if (!this.parkedCar || !this.parkedCar.visible) return;
+          const dist = Phaser.Math.Distance.Between(this.myOwl.x, this.myOwl.y, this.parkedCar.x, this.parkedCar.y);
+          if (dist < 110) {
+            myPlayer.inCar = true;
+            this.myOwl.setPosition(this.parkedCar.x, this.parkedCar.y);
+            this.myOwl.carSprite.setVisible(true);
+            this.myOwl.sprite.y = -10;
+            this.parkedCar.setVisible(false);
+            if (this.carHintText) this.carHintText.setVisible(false);
+            socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: true });
+          }
+        } else {
+          // Aussteigen & Auto an aktueller Position parken
+          myPlayer.inCar = false;
+          this.myOwl.carSprite.setVisible(false);
+          this.myOwl.sprite.y = 0;
+          parkedCarPos = { x: Math.round(this.myOwl.x), y: Math.round(this.myOwl.y) };
+          if (this.parkedCar) {
+            this.parkedCar.setPosition(parkedCarPos.x, parkedCarPos.y);
+            this.parkedCar.setVisible(true);
+          }
+          if (this.carHintText) {
+            this.carHintText.setPosition(parkedCarPos.x, parkedCarPos.y - 42);
+            this.carHintText.setVisible(true);
+          }
+          socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
+        }
+      };
+
+      this.input.keyboard.on('keydown-SPACE', () => {
+        if (this.input.keyboard.enabled) {
+          this.toggleCar();
+        }
+      });
 
       this.buildWorldMap = () => {
         this.worldGroup.clear(true, true);
         this.obstacles.clear(true, true);
         this.npcSprites.forEach(n => n.destroy());
         this.npcSprites = [];
+        if (this.parkedCar) { this.parkedCar.destroy(); this.parkedCar = null; }
+        if (this.carHintText) { this.carHintText.destroy(); this.carHintText = null; }
 
         if (myPlayer.zone.startsWith('baumhaus_')) {
           const bg = this.add.tileSprite(800, 600, 1600, 1200, 'tile_wood').setDepth(0);
@@ -833,6 +923,20 @@
             t.setBodySize(40, 30).setOffset(38, 85);
             t.refreshBody();
           });
+
+          // Geparktes Auto auf dem Marktplatz platzieren
+          if (myPlayer.zone === 'marktplatz') {
+            this.parkedCar = this.add.sprite(parkedCarPos.x, parkedCarPos.y, 'car_clean');
+            this.parkedCar.setDisplaySize(96, 56).setDepth(parkedCarPos.y);
+            this.parkedCar.setInteractive({ useHandCursor: true });
+            this.parkedCar.on('pointerdown', () => this.toggleCar());
+            this.parkedCar.setVisible(!myPlayer.inCar);
+
+            this.carHintText = this.add.text(parkedCarPos.x, parkedCarPos.y - 42, '🚗 Auto [Leertaste]', {
+              fontSize: '11px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000', strokeThickness: 3
+            }).setOrigin(0.5).setDepth(parkedCarPos.y + 1);
+            this.carHintText.setVisible(!myPlayer.inCar);
+          }
         }
 
         allQuests.filter(q => q.zone === myPlayer.zone).forEach(q => {
@@ -880,6 +984,7 @@
         const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
         const targetZone = p.zone || 'marktplatz';
         const dir = p.dir || 0;
+        const inCar = !!p.inCar;
 
         if (this.otherPlayers[p.id]) {
           this.otherPlayers[p.id].setPosition(p.x, p.y);
@@ -887,6 +992,8 @@
           this.otherPlayers[p.id].zone = targetZone;
           this.otherPlayers[p.id].setVisible(targetZone === currentZone);
           if (this.has4WayOwl) this.otherPlayers[p.id].sprite.setFrame(dir);
+          this.otherPlayers[p.id].carSprite.setVisible(inCar);
+          this.otherPlayers[p.id].sprite.y = inCar ? -10 : 0;
           return;
         }
         const owl = createOwlContainer(this, p.x, p.y, p);
@@ -895,6 +1002,8 @@
         owl.setDepth(p.y);
         owl.setVisible(targetZone === currentZone);
         if (this.has4WayOwl) owl.sprite.setFrame(dir);
+        owl.carSprite.setVisible(inCar);
+        owl.sprite.y = inCar ? -10 : 0;
         this.otherPlayers[p.id] = owl;
       };
 
@@ -924,6 +1033,7 @@
             y: data.y,
             zone: data.zone || 'marktplatz',
             dir: data.dir || 0,
+            inCar: !!data.inCar,
             featherColor: 'brown',
             scarfColor: 'green',
             hatType: 'none'
@@ -934,6 +1044,12 @@
           if (this.has4WayOwl && typeof data.dir === 'number') {
             other.sprite.setFrame(data.dir);
           }
+          const inCar = !!data.inCar;
+          other.carSprite.setVisible(inCar);
+          other.sprite.y = inCar ? -10 : 0;
+          if (data.dir === 3) other.carSprite.setFlipX(true);
+          else if (data.dir === 2) other.carSprite.setFlipX(false);
+
           const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
           const targetZone = data.zone || 'marktplatz';
           other.setPosition(data.x, data.y);
@@ -945,7 +1061,7 @@
 
       this.syncAllPlayers(knownPlayersBuffer);
       socket.emit('requestPlayers');
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0, inCar: false });
 
       socket.on('playerChatted', (data) => {
         const log = document.getElementById('chat-log');
@@ -954,7 +1070,6 @@
         log.appendChild(line);
         log.scrollTop = log.scrollHeight;
 
-        // Sucht zuerst nach Socket-ID, und falls die ID gewechselt hat, nach dem Eulen-Namen!
         let targetOwl = null;
         if (data.id === socket.id || (myPlayer && data.name && data.name.toLowerCase() === myPlayer.name.toLowerCase())) {
           targetOwl = this.myOwl;
@@ -967,7 +1082,7 @@
         if (targetOwl && targetOwl.bubbleText) {
           targetOwl.bubbleText.setText(data.message);
           targetOwl.bubbleTimer = Date.now() + 6500;
-          targetOwl.setDepth(2000); // Sprechende Eule kurz nach ganz vorne holen, damit Text nicht verdeckt wird
+          targetOwl.setDepth(2000);
         }
       });
 
@@ -1000,7 +1115,8 @@
         return;
       }
 
-      const speed = 200;
+      // Doppelte Geschwindigkeit im Auto (420 statt 200)!
+      const speed = myPlayer.inCar ? 420 : 200;
       let vx = 0, vy = 0;
 
       if (this.cursors.left.isDown || this.keyA.isDown) vx = -speed;
@@ -1017,7 +1133,15 @@
       this.myOwl.body.setVelocity(vx, vy);
 
       if (vx !== 0 || vy !== 0) {
-        this.myOwl.sprite.y = Math.sin(time * 0.018) * 3;
+        if (myPlayer.inCar) {
+          // Leichtes Motor-Brummen-Vibrieren im Auto
+          this.myOwl.carSprite.y = 12 + Math.sin(time * 0.05) * 1.5;
+          this.myOwl.sprite.y = -10 + Math.sin(time * 0.05) * 1.5;
+          if (vx < 0) this.myOwl.carSprite.setFlipX(true);
+          if (vx > 0) this.myOwl.carSprite.setFlipX(false);
+        } else {
+          this.myOwl.sprite.y = Math.sin(time * 0.018) * 3;
+        }
 
         let dir = myPlayer.dir || 0;
         if (vy > 0) dir = 0;
@@ -1035,9 +1159,16 @@
 
         myPlayer.x = Math.round(this.myOwl.x);
         myPlayer.y = Math.round(this.myOwl.y);
-        socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir });
+        socket.emit('playerMovement', {
+          x: myPlayer.x,
+          y: myPlayer.y,
+          zone: myPlayer.zone,
+          dir: myPlayer.dir,
+          inCar: !!myPlayer.inCar
+        });
       } else {
-        this.myOwl.sprite.y = 0;
+        this.myOwl.sprite.y = myPlayer.inCar ? -10 : 0;
+        if (myPlayer.inCar) this.myOwl.carSprite.y = 12;
       }
 
       this.myOwl.setDepth(this.myOwl.y);
@@ -1065,15 +1196,22 @@
         sprite = scene.add.sprite(0, 0, texKey).setScale(1.15);
       }
 
-      container.add(sprite);
-      container.sprite = sprite;
+      // Auto-Sprite unter der Eule (unsichtbar, solange sie zu Fuß geht)
+      const carSprite = scene.add.sprite(0, 12, 'car_clean');
+      carSprite.setDisplaySize(96, 56);
+      carSprite.setVisible(!!data.inCar);
 
-      const nameTag = scene.add.text(0, -42, data.name, {
+      container.add(sprite);
+      container.add(carSprite);
+      container.sprite = sprite;
+      container.carSprite = carSprite;
+
+      const nameTag = scene.add.text(0, -46, data.name, {
         fontSize: '12px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 3
       }).setOrigin(0.5);
       container.add(nameTag);
 
-      const bubbleText = scene.add.text(0, -60, '', {
+      const bubbleText = scene.add.text(0, -64, '', {
         fontSize: '13px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000000', strokeThickness: 4
       }).setOrigin(0.5);
       container.add(bubbleText);
