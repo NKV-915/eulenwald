@@ -10,7 +10,6 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Zugangsdaten aus den Render Environment Variables
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_KEY || '';
 const TEACHER_PIN = process.env.TEACHER_PIN || 'lehrer2026';
@@ -22,7 +21,6 @@ const fallbackLetters = [];
 const fallbackQuests = [];
 const chatHistory = [];
 
-// Gemeinsamer Dorf-Ausbau-Status pro Eulen-Clan
 const villageProgress = {
   'Schneeeulen': { wood: 0, stone: 0, level: 1 },
   'Waldkäuze': { wood: 0, stone: 0, level: 1 },
@@ -30,7 +28,6 @@ const villageProgress = {
   'Uhus': { wood: 0, stone: 0, level: 1 }
 };
 
-// Einfacher Wortfilter für den Unterricht
 const badWords = ['idiot', 'dumm', 'scheiße', 'arsch', 'blödmann'];
 function filterText(text) {
   let clean = text;
@@ -41,7 +38,6 @@ function filterText(text) {
   return clean;
 }
 
-// Spielstand aus Supabase (oder Fallback) laden
 async function loadOwlData(name, pin) {
   const key = `${name.toLowerCase()}_${pin}`;
   if (supabase) {
@@ -54,7 +50,6 @@ async function loadOwlData(name, pin) {
   return fallbackDB[key] || null;
 }
 
-// Spielstand in Supabase (und Fallback) speichern
 async function saveOwlData(profile) {
   const key = `${profile.name.toLowerCase()}_${profile.pin}`;
   fallbackDB[key] = profile;
@@ -66,7 +61,6 @@ async function saveOwlData(profile) {
   }
 }
 
-// Eigene Aufgaben des Lehrers laden
 async function loadCustomQuests() {
   if (supabase) {
     const { data, error } = await supabase.from('custom_quests').select('*');
@@ -78,10 +72,17 @@ async function loadCustomQuests() {
   return fallbackQuests;
 }
 
-io.on('connection', (socket) => {
-  console.log('Neue Verbindung:', socket.id);
+// Entfernt eventuelle Doppelgänger mit demselben Namen
+function removeDuplicateByName(name, currentSocketId) {
+  Object.keys(activePlayers).forEach(id => {
+    if (id !== currentSocketId && activePlayers[id].name.toLowerCase() === name.toLowerCase()) {
+      delete activePlayers[id];
+      io.emit('playerDisconnected', id);
+    }
+  });
+}
 
-  // Ermöglicht dem Client, alle aktiven Spieler anzufordern, sobald Phaser fertig geladen hat
+io.on('connection', (socket) => {
   socket.on('requestPlayers', () => {
     socket.emit('currentPlayers', activePlayers);
   });
@@ -119,6 +120,9 @@ io.on('connection', (socket) => {
 
     if (!profile.furniture) profile.furniture = [];
 
+    // Alte Sitzungen derselben Eule bereinigen
+    removeDuplicateByName(cleanName, socket.id);
+
     activePlayers[socket.id] = {
       id: socket.id,
       ...profile,
@@ -140,6 +144,18 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
+  // Automatischer Reconnect, falls der Browser kurz die Verbindung verloren hat
+  socket.on('rejoinGame', (playerData) => {
+    if (!playerData || !playerData.name) return;
+    removeDuplicateByName(playerData.name, socket.id);
+    activePlayers[socket.id] = {
+      ...playerData,
+      id: socket.id
+    };
+    socket.emit('currentPlayers', activePlayers);
+    socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
+  });
+
   // 2. Bewegung der Eule synchronisieren
   socket.on('playerMovement', (pos) => {
     if (activePlayers[socket.id]) {
@@ -148,6 +164,7 @@ io.on('connection', (socket) => {
       activePlayers[socket.id].zone = pos.zone;
       socket.broadcast.emit('playerMoved', {
         id: socket.id,
+        name: activePlayers[socket.id].name,
         x: pos.x,
         y: pos.y,
         zone: pos.zone
@@ -155,7 +172,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 3. Tibia-Chat (Sprechblase + Chat-Log)
+  // 3. Tibia-Chat
   socket.on('chatMessage', (msg) => {
     const p = activePlayers[socket.id];
     if (!p || p.muted) return;
@@ -175,7 +192,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 4. DaF-Quest abgeschlossen -> Belohnung speichern
+  // 4. DaF-Quest abgeschlossen
   socket.on('completeQuest', async (questData) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -190,7 +207,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 5. Ressourcen für das gemeinsame Clan-Dorf spenden
+  // 5. Dorf ausbauen
   socket.on('contributeVillage', async (data) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -211,7 +228,7 @@ io.on('connection', (socket) => {
     io.emit('villageUpdated', villageProgress);
   });
 
-  // 6. Möbel fürs eigene Baumhaus kaufen
+  // 6. Möbel kaufen
   socket.on('buyFurniture', async (item) => {
     const p = activePlayers[socket.id];
     if (!p || p.feathers < item.cost) return;
@@ -228,7 +245,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 7. Eulen-Postsystem (Briefe senden & abrufen)
+  // 7. Eulen-Post
   socket.on('sendLetter', async (data, callback) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -240,8 +257,7 @@ io.on('connection', (socket) => {
     };
 
     if (supabase) {
-      const { error } = await supabase.from('letters').insert([letter]);
-      if (error) console.error('Supabase Brief-Fehler:', error.message);
+      await supabase.from('letters').insert([letter]);
     } else {
       fallbackLetters.push({ ...letter, created_at: new Date().toISOString() });
     }
@@ -252,13 +268,12 @@ io.on('connection', (socket) => {
     const p = activePlayers[socket.id];
     if (!p) return callback([]);
     if (supabase) {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('letters')
         .select('*')
         .ilike('recipient', p.name)
         .order('created_at', { ascending: false })
         .limit(20);
-      if (error) console.error('Supabase Posteingang-Fehler:', error.message);
       return callback(data || []);
     }
     const mine = fallbackLetters.filter(l => l.recipient.toLowerCase() === p.name.toLowerCase());
@@ -299,8 +314,7 @@ io.on('connection', (socket) => {
     };
 
     if (supabase) {
-      const { error } = await supabase.from('custom_quests').insert([{ quest_data: newQuest }]);
-      if (error) console.error('Supabase Quest-Speicher-Fehler:', error.message);
+      await supabase.from('custom_quests').insert([{ quest_data: newQuest }]);
     } else {
       fallbackQuests.push(newQuest);
     }
@@ -318,7 +332,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    console.log('Verbindung getrennt:', socket.id);
     delete activePlayers[socket.id];
     io.emit('playerDisconnected', socket.id);
   });
