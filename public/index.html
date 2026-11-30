@@ -300,9 +300,16 @@
     let phaserGame = null;
     let currentScene = null;
     let verifiedTeacherPin = '';
-    let knownPlayersBuffer = {}; // Speichert Spieler schon während Phaser noch lädt!
+    let knownPlayersBuffer = {};
 
-    // Socket-Listener global registrieren, damit keine Spieler beim Laden verloren gehen
+    // Falls Socket.io sich nach kurzer Pause neu verbindet, Spielstand sofort wiederherstellen
+    socket.on('connect', () => {
+      if (myPlayer) {
+        myPlayer.id = socket.id;
+        socket.emit('rejoinGame', myPlayer);
+      }
+    });
+
     socket.on('currentPlayers', (players) => {
       knownPlayersBuffer = { ...players };
       if (currentScene && currentScene.syncAllPlayers) {
@@ -850,6 +857,17 @@
 
       this.addOtherOwl = (p) => {
         if (!p || p.id === socket.id) return;
+        // Verhindert, dass man sich selbst als "anderen Spieler" sieht
+        if (myPlayer && p.name.toLowerCase() === myPlayer.name.toLowerCase()) return;
+
+        // Entfernt alte Doppelgänger desselben Namens, falls eine alte ID noch herumliegt
+        Object.keys(this.otherPlayers).forEach(existingId => {
+          if (existingId !== p.id && this.otherPlayers[existingId].playerName === p.name) {
+            this.otherPlayers[existingId].destroy();
+            delete this.otherPlayers[existingId];
+          }
+        });
+
         if (this.otherPlayers[p.id]) {
           this.otherPlayers[p.id].setPosition(p.x, p.y);
           this.otherPlayers[p.id].zone = p.zone;
@@ -857,12 +875,21 @@
           return;
         }
         const owl = createOwlContainer(this, p.x, p.y, p);
+        owl.playerName = p.name;
         owl.zone = p.zone;
         owl.setVisible(p.zone === myPlayer.zone);
         this.otherPlayers[p.id] = owl;
       };
 
       this.syncAllPlayers = (playersMap) => {
+        // Entfernt Spieler, die nicht mehr auf dem Server aktiv sind
+        Object.keys(this.otherPlayers).forEach(existingId => {
+          if (!playersMap[existingId]) {
+            this.otherPlayers[existingId].destroy();
+            delete this.otherPlayers[existingId];
+          }
+        });
+
         Object.values(playersMap).forEach(p => {
           if (p.id !== socket.id) this.addOtherOwl(p);
         });
@@ -870,6 +897,8 @@
 
       this.handleRemoteMove = (data) => {
         if (data.id === socket.id) return;
+        if (myPlayer && data.name && data.name.toLowerCase() === myPlayer.name.toLowerCase()) return;
+
         let other = this.otherPlayers[data.id];
         if (!other && knownPlayersBuffer[data.id]) {
           this.addOtherOwl(knownPlayersBuffer[data.id]);
@@ -891,10 +920,8 @@
         }
       };
 
-      // Jetzt, wo Phaser 100% geladen ist, alle vorhandenen Spieler vom Server abholen!
       this.syncAllPlayers(knownPlayersBuffer);
       socket.emit('requestPlayers');
-      // Eigene Startposition an alle senden
       socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
 
       socket.on('playerChatted', (data) => {
@@ -904,7 +931,9 @@
         log.appendChild(line);
         log.scrollTop = log.scrollHeight;
 
-        const targetOwl = (data.id === socket.id) ? this.myOwl : this.otherPlayers[data.id];
+        const targetOwl = (data.id === socket.id || (myPlayer && data.name === myPlayer.name))
+          ? this.myOwl
+          : this.otherPlayers[data.id];
         if (targetOwl && targetOwl.bubbleText) {
           targetOwl.bubbleText.setText(data.message);
           targetOwl.bubbleTimer = Date.now() + 6500;
