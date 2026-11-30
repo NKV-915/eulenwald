@@ -22,6 +22,16 @@ const fallbackLetters = [];
 const fallbackQuests = [];
 const chatHistory = [];
 
+// Ein einziges gemeinsames Cabrio für alle Spieler auf dem Marktplatz
+const sharedCar = {
+  zone: 'marktplatz',
+  x: 920,
+  y: 660,
+  dir: 2,
+  driverId: null,
+  driverName: null
+};
+
 // Gemeinsamer Dorf-Ausbau-Status pro Eulen-Clan
 const villageProgress = {
   'Schneeeulen': { wood: 0, stone: 0, level: 1 },
@@ -41,7 +51,6 @@ function filterText(text) {
   return clean;
 }
 
-// Spielstand aus Supabase (oder Fallback) laden
 async function loadOwlData(name, pin) {
   const key = `${name.toLowerCase()}_${pin}`;
   if (supabase) {
@@ -54,7 +63,6 @@ async function loadOwlData(name, pin) {
   return fallbackDB[key] || null;
 }
 
-// Spielstand in Supabase (und Fallback) speichern
 async function saveOwlData(profile) {
   const key = `${profile.name.toLowerCase()}_${profile.pin}`;
   fallbackDB[key] = profile;
@@ -66,7 +74,6 @@ async function saveOwlData(profile) {
   }
 }
 
-// Eigene Aufgaben des Lehrers laden
 async function loadCustomQuests() {
   if (supabase) {
     const { data, error } = await supabase.from('custom_quests').select('*');
@@ -78,10 +85,14 @@ async function loadCustomQuests() {
   return fallbackQuests;
 }
 
-// Entfernt eventuelle Doppelgänger mit demselben Namen
 function removeDuplicateByName(name, currentSocketId) {
   Object.keys(activePlayers).forEach(id => {
     if (id !== currentSocketId && activePlayers[id].name.toLowerCase() === name.toLowerCase()) {
+      if (sharedCar.driverId === id) {
+        sharedCar.driverId = null;
+        sharedCar.driverName = null;
+        io.emit('carUpdated', sharedCar);
+      }
       delete activePlayers[id];
       io.emit('playerDisconnected', id);
     }
@@ -91,9 +102,9 @@ function removeDuplicateByName(name, currentSocketId) {
 io.on('connection', (socket) => {
   console.log('Neue Verbindung:', socket.id);
 
-  // Client fordert alle aktiven Spieler an, sobald Phaser fertig geladen hat
   socket.on('requestPlayers', () => {
     socket.emit('currentPlayers', activePlayers);
+    socket.emit('carUpdated', sharedCar);
   });
 
   // 1. Login oder neue Eule erstellen
@@ -147,46 +158,122 @@ io.on('connection', (socket) => {
       success: true,
       player: activePlayers[socket.id],
       villageProgress,
-      customQuests
+      customQuests,
+      sharedCar
     });
 
     socket.emit('currentPlayers', activePlayers);
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
-  // Automatischer Reconnect, falls der Browser kurz die Verbindung verloren hat
   socket.on('rejoinGame', (playerData) => {
     if (!playerData || !playerData.name) return;
     removeDuplicateByName(playerData.name, socket.id);
     activePlayers[socket.id] = {
       ...playerData,
-      id: socket.id
+      id: socket.id,
+      inCar: false
     };
     socket.emit('currentPlayers', activePlayers);
+    socket.emit('carUpdated', sharedCar);
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
+  });
+
+  // Ein- und Aussteigen beim einzigen Marktplatz-Cabrio
+  socket.on('toggleSharedCar', (callback) => {
+    const p = activePlayers[socket.id];
+    if (!p) return;
+
+    // Einsteigen, falls das Auto frei ist
+    if (!sharedCar.driverId) {
+      if (p.zone !== sharedCar.zone) return;
+      const dist = Math.hypot(p.x - sharedCar.x, p.y - sharedCar.y);
+      if (dist > 130) {
+        if (callback) callback({ success: false, reason: 'Du bist zu weit vom Cabrio entfernt!' });
+        return;
+      }
+      sharedCar.driverId = socket.id;
+      sharedCar.driverName = p.name;
+      p.inCar = true;
+      p.x = sharedCar.x;
+      p.y = sharedCar.y;
+
+      io.emit('carUpdated', sharedCar);
+      io.emit('playerMoved', {
+        id: socket.id,
+        name: p.name,
+        x: p.x,
+        y: p.y,
+        zone: p.zone,
+        dir: p.dir || 2,
+        inCar: true
+      });
+      if (callback) callback({ success: true, inCar: true, car: sharedCar });
+      return;
+    }
+
+    // Aussteigen, falls man selbst der aktuelle Fahrer ist
+    if (sharedCar.driverId === socket.id) {
+      sharedCar.driverId = null;
+      sharedCar.driverName = null;
+      sharedCar.x = Math.round(p.x);
+      sharedCar.y = Math.round(p.y);
+      sharedCar.dir = p.dir || 2;
+      p.inCar = false;
+
+      io.emit('carUpdated', sharedCar);
+      io.emit('playerMoved', {
+        id: socket.id,
+        name: p.name,
+        x: p.x,
+        y: p.y,
+        zone: p.zone,
+        dir: p.dir || 2,
+        inCar: false
+      });
+      if (callback) callback({ success: true, inCar: false, car: sharedCar });
+    } else {
+      if (callback) callback({ success: false, reason: `${sharedCar.driverName} fährt gerade mit dem Cabrio!` });
+    }
   });
 
   // 2. Bewegung, Blickrichtung & Auto-Status synchronisieren
   socket.on('playerMovement', (pos) => {
-    if (activePlayers[socket.id]) {
-      activePlayers[socket.id].x = pos.x;
-      activePlayers[socket.id].y = pos.y;
-      activePlayers[socket.id].zone = pos.zone;
-      activePlayers[socket.id].dir = pos.dir || 0;
-      activePlayers[socket.id].inCar = !!pos.inCar;
-      socket.broadcast.emit('playerMoved', {
-        id: socket.id,
-        name: activePlayers[socket.id].name,
-        x: pos.x,
-        y: pos.y,
-        zone: pos.zone,
-        dir: pos.dir || 0,
-        inCar: !!pos.inCar
-      });
+    const p = activePlayers[socket.id];
+    if (!p) return;
+
+    // Falls der Fahrer den Marktplatz verlässt, Auto dort abstellen
+    if (sharedCar.driverId === socket.id && pos.zone !== 'marktplatz') {
+      sharedCar.driverId = null;
+      sharedCar.driverName = null;
+      p.inCar = false;
+      io.emit('carUpdated', sharedCar);
     }
+
+    p.x = pos.x;
+    p.y = pos.y;
+    p.zone = pos.zone;
+    p.dir = pos.dir || 0;
+    p.inCar = (sharedCar.driverId === socket.id);
+
+    if (p.inCar) {
+      sharedCar.x = pos.x;
+      sharedCar.y = pos.y;
+      sharedCar.dir = pos.dir || 2;
+    }
+
+    socket.broadcast.emit('playerMoved', {
+      id: socket.id,
+      name: p.name,
+      x: p.x,
+      y: p.y,
+      zone: p.zone,
+      dir: p.dir,
+      inCar: p.inCar
+    });
   });
 
-  // 3. Tibia-Chat (Sprechblase + Chat-Log)
+  // 3. Tibia-Chat
   socket.on('chatMessage', (msg) => {
     const p = activePlayers[socket.id];
     if (!p || p.muted) return;
@@ -206,7 +293,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 4. DaF-Quest abgeschlossen -> Belohnung speichern
+  // 4. DaF-Quest abgeschlossen
   socket.on('completeQuest', async (questData) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -259,7 +346,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 7. Eulen-Postsystem (Briefe senden & abrufen)
+  // 7. Eulen-Postsystem
   socket.on('sendLetter', async (data, callback) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -350,6 +437,11 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     console.log('Verbindung getrennt:', socket.id);
+    if (sharedCar.driverId === socket.id) {
+      sharedCar.driverId = null;
+      sharedCar.driverName = null;
+      io.emit('carUpdated', sharedCar);
+    }
     delete activePlayers[socket.id];
     io.emit('playerDisconnected', socket.id);
   });
