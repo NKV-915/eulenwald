@@ -331,6 +331,7 @@
           x: data.x,
           y: data.y,
           zone: data.zone || 'marktplatz',
+          dir: data.dir || 0,
           featherColor: 'brown',
           scarfColor: 'green',
           hatType: 'none'
@@ -339,6 +340,7 @@
         knownPlayersBuffer[data.id].x = data.x;
         knownPlayersBuffer[data.id].y = data.y;
         knownPlayersBuffer[data.id].zone = data.zone;
+        knownPlayersBuffer[data.id].dir = data.dir || 0;
         if (data.name) knownPlayersBuffer[data.id].name = data.name;
       }
       if (currentScene && currentScene.handleRemoteMove) {
@@ -442,6 +444,7 @@
         myPlayer.zone = myPlayer.zone || 'marktplatz';
         myPlayer.x = 780;
         myPlayer.y = 660;
+        myPlayer.dir = 0;
         villageData = res.villageProgress;
         if (res.customQuests) allQuests = [...BASE_QUESTS, ...res.customQuests];
         document.getElementById('login-modal').style.display = 'none';
@@ -485,7 +488,7 @@
       if (currentScene.myOwl) {
         currentScene.myOwl.setPosition(myPlayer.x, myPlayer.y);
       }
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
       currentScene.buildWorldMap();
       currentScene.syncAllPlayers(knownPlayersBuffer);
     }
@@ -876,12 +879,14 @@
 
         const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
         const targetZone = p.zone || 'marktplatz';
+        const dir = p.dir || 0;
 
         if (this.otherPlayers[p.id]) {
           this.otherPlayers[p.id].setPosition(p.x, p.y);
           this.otherPlayers[p.id].setDepth(p.y);
           this.otherPlayers[p.id].zone = targetZone;
           this.otherPlayers[p.id].setVisible(targetZone === currentZone);
+          if (this.has4WayOwl) this.otherPlayers[p.id].sprite.setFrame(dir);
           return;
         }
         const owl = createOwlContainer(this, p.x, p.y, p);
@@ -889,6 +894,7 @@
         owl.zone = targetZone;
         owl.setDepth(p.y);
         owl.setVisible(targetZone === currentZone);
+        if (this.has4WayOwl) owl.sprite.setFrame(dir);
         this.otherPlayers[p.id] = owl;
       };
 
@@ -917,6 +923,7 @@
             x: data.x,
             y: data.y,
             zone: data.zone || 'marktplatz',
+            dir: data.dir || 0,
             featherColor: 'brown',
             scarfColor: 'green',
             hatType: 'none'
@@ -924,14 +931,8 @@
           other = this.otherPlayers[data.id];
         }
         if (other) {
-          const dx = data.x - other.x;
-          const dy = data.y - other.y;
-          if (this.has4WayOwl) {
-            if (Math.abs(dx) > Math.abs(dy)) {
-              other.sprite.setFrame(dx > 0 ? 2 : 3);
-            } else if (dy !== 0) {
-              other.sprite.setFrame(dy > 0 ? 0 : 1);
-            }
+          if (this.has4WayOwl && typeof data.dir === 'number') {
+            other.sprite.setFrame(data.dir);
           }
           const currentZone = (myPlayer && myPlayer.zone) || 'marktplatz';
           const targetZone = data.zone || 'marktplatz';
@@ -944,7 +945,7 @@
 
       this.syncAllPlayers(knownPlayersBuffer);
       socket.emit('requestPlayers');
-      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
+      socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir || 0 });
 
       socket.on('playerChatted', (data) => {
         const log = document.getElementById('chat-log');
@@ -953,12 +954,20 @@
         log.appendChild(line);
         log.scrollTop = log.scrollHeight;
 
-        const targetOwl = (data.id === socket.id || (myPlayer && data.name === myPlayer.name))
-          ? this.myOwl
-          : this.otherPlayers[data.id];
+        // Sucht zuerst nach Socket-ID, und falls die ID gewechselt hat, nach dem Eulen-Namen!
+        let targetOwl = null;
+        if (data.id === socket.id || (myPlayer && data.name && data.name.toLowerCase() === myPlayer.name.toLowerCase())) {
+          targetOwl = this.myOwl;
+        } else if (this.otherPlayers[data.id]) {
+          targetOwl = this.otherPlayers[data.id];
+        } else {
+          targetOwl = Object.values(this.otherPlayers).find(o => o.playerName && o.playerName.toLowerCase() === data.name.toLowerCase());
+        }
+
         if (targetOwl && targetOwl.bubbleText) {
           targetOwl.bubbleText.setText(data.message);
           targetOwl.bubbleTimer = Date.now() + 6500;
+          targetOwl.setDepth(2000); // Sprechende Eule kurz nach ganz vorne holen, damit Text nicht verdeckt wird
         }
       });
 
@@ -1010,11 +1019,15 @@
       if (vx !== 0 || vy !== 0) {
         this.myOwl.sprite.y = Math.sin(time * 0.018) * 3;
 
+        let dir = myPlayer.dir || 0;
+        if (vy > 0) dir = 0;
+        else if (vy < 0) dir = 1;
+        else if (vx > 0) dir = 2;
+        else if (vx < 0) dir = 3;
+        myPlayer.dir = dir;
+
         if (this.has4WayOwl) {
-          if (vy > 0) this.myOwl.sprite.setFrame(0);
-          else if (vy < 0) this.myOwl.sprite.setFrame(1);
-          else if (vx > 0) this.myOwl.sprite.setFrame(2);
-          else if (vx < 0) this.myOwl.sprite.setFrame(3);
+          this.myOwl.sprite.setFrame(dir);
         } else {
           if (vx < 0) this.myOwl.sprite.setFlipX(true);
           if (vx > 0) this.myOwl.sprite.setFlipX(false);
@@ -1022,7 +1035,7 @@
 
         myPlayer.x = Math.round(this.myOwl.x);
         myPlayer.y = Math.round(this.myOwl.y);
-        socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
+        socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone, dir: myPlayer.dir });
       } else {
         this.myOwl.sprite.y = 0;
       }
@@ -1043,7 +1056,7 @@
       let sprite;
 
       if (scene.has4WayOwl) {
-        sprite = scene.add.sprite(0, 0, 'owl_sheet_clean', 0);
+        sprite = scene.add.sprite(0, 0, 'owl_sheet_clean', data.dir || 0);
         sprite.setDisplaySize(54, 66);
         const tints = { brown: 0xffffff, white: 0xeef7ff, grey: 0xb2bec3, red: 0xffb899, gold: 0xffeaa7 };
         sprite.setTint(tints[data.featherColor] || 0xffffff);
