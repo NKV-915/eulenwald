@@ -10,6 +10,7 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Zugangsdaten aus den Render Environment Variables
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_KEY || '';
 const TEACHER_PIN = process.env.TEACHER_PIN || 'lehrer2026';
@@ -21,6 +22,7 @@ const fallbackLetters = [];
 const fallbackQuests = [];
 const chatHistory = [];
 
+// Gemeinsamer Dorf-Ausbau-Status pro Eulen-Clan
 const villageProgress = {
   'Schneeeulen': { wood: 0, stone: 0, level: 1 },
   'Waldkäuze': { wood: 0, stone: 0, level: 1 },
@@ -28,6 +30,7 @@ const villageProgress = {
   'Uhus': { wood: 0, stone: 0, level: 1 }
 };
 
+// Einfacher Wortfilter für den Unterricht
 const badWords = ['idiot', 'dumm', 'scheiße', 'arsch', 'blödmann'];
 function filterText(text) {
   let clean = text;
@@ -38,6 +41,7 @@ function filterText(text) {
   return clean;
 }
 
+// Spielstand aus Supabase (oder Fallback) laden
 async function loadOwlData(name, pin) {
   const key = `${name.toLowerCase()}_${pin}`;
   if (supabase) {
@@ -50,6 +54,7 @@ async function loadOwlData(name, pin) {
   return fallbackDB[key] || null;
 }
 
+// Spielstand in Supabase (und Fallback) speichern
 async function saveOwlData(profile) {
   const key = `${profile.name.toLowerCase()}_${profile.pin}`;
   fallbackDB[key] = profile;
@@ -61,6 +66,7 @@ async function saveOwlData(profile) {
   }
 }
 
+// Eigene Aufgaben des Lehrers laden
 async function loadCustomQuests() {
   if (supabase) {
     const { data, error } = await supabase.from('custom_quests').select('*');
@@ -83,6 +89,9 @@ function removeDuplicateByName(name, currentSocketId) {
 }
 
 io.on('connection', (socket) => {
+  console.log('Neue Verbindung:', socket.id);
+
+  // Client fordert alle aktiven Spieler an, sobald Phaser fertig geladen hat
   socket.on('requestPlayers', () => {
     socket.emit('currentPlayers', activePlayers);
   });
@@ -129,6 +138,7 @@ io.on('connection', (socket) => {
       zone: 'marktplatz',
       x: 780 + Math.floor(Math.random() * 80 - 40),
       y: 660 + Math.floor(Math.random() * 80 - 40),
+      dir: 0,
       muted: false
     };
 
@@ -156,23 +166,25 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
-  // 2. Bewegung der Eule synchronisieren
+  // 2. Bewegung & Blickrichtung der Eule synchronisieren
   socket.on('playerMovement', (pos) => {
     if (activePlayers[socket.id]) {
       activePlayers[socket.id].x = pos.x;
       activePlayers[socket.id].y = pos.y;
       activePlayers[socket.id].zone = pos.zone;
+      activePlayers[socket.id].dir = pos.dir || 0;
       socket.broadcast.emit('playerMoved', {
         id: socket.id,
         name: activePlayers[socket.id].name,
         x: pos.x,
         y: pos.y,
-        zone: pos.zone
+        zone: pos.zone,
+        dir: pos.dir || 0
       });
     }
   });
 
-  // 3. Tibia-Chat
+  // 3. Tibia-Chat (Sprechblase + Chat-Log)
   socket.on('chatMessage', (msg) => {
     const p = activePlayers[socket.id];
     if (!p || p.muted) return;
@@ -192,7 +204,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 4. DaF-Quest abgeschlossen
+  // 4. DaF-Quest abgeschlossen -> Belohnung speichern
   socket.on('completeQuest', async (questData) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -207,7 +219,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 5. Dorf ausbauen
+  // 5. Ressourcen für das gemeinsame Clan-Dorf spenden
   socket.on('contributeVillage', async (data) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -228,7 +240,7 @@ io.on('connection', (socket) => {
     io.emit('villageUpdated', villageProgress);
   });
 
-  // 6. Möbel kaufen
+  // 6. Möbel fürs eigene Baumhaus kaufen
   socket.on('buyFurniture', async (item) => {
     const p = activePlayers[socket.id];
     if (!p || p.feathers < item.cost) return;
@@ -245,7 +257,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 7. Eulen-Post
+  // 7. Eulen-Postsystem (Briefe senden & abrufen)
   socket.on('sendLetter', async (data, callback) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -257,7 +269,8 @@ io.on('connection', (socket) => {
     };
 
     if (supabase) {
-      await supabase.from('letters').insert([letter]);
+      const { error } = await supabase.from('letters').insert([letter]);
+      if (error) console.error('Supabase Brief-Fehler:', error.message);
     } else {
       fallbackLetters.push({ ...letter, created_at: new Date().toISOString() });
     }
@@ -268,12 +281,13 @@ io.on('connection', (socket) => {
     const p = activePlayers[socket.id];
     if (!p) return callback([]);
     if (supabase) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('letters')
         .select('*')
         .ilike('recipient', p.name)
         .order('created_at', { ascending: false })
         .limit(20);
+      if (error) console.error('Supabase Posteingang-Fehler:', error.message);
       return callback(data || []);
     }
     const mine = fallbackLetters.filter(l => l.recipient.toLowerCase() === p.name.toLowerCase());
@@ -314,7 +328,8 @@ io.on('connection', (socket) => {
     };
 
     if (supabase) {
-      await supabase.from('custom_quests').insert([{ quest_data: newQuest }]);
+      const { error } = await supabase.from('custom_quests').insert([{ quest_data: newQuest }]);
+      if (error) console.error('Supabase Quest-Speicher-Fehler:', error.message);
     } else {
       fallbackQuests.push(newQuest);
     }
@@ -332,6 +347,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    console.log('Verbindung getrennt:', socket.id);
     delete activePlayers[socket.id];
     io.emit('playerDisconnected', socket.id);
   });
