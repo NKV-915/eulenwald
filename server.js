@@ -129,7 +129,6 @@ io.on('connection', (socket) => {
 
     if (!profile.furniture) profile.furniture = [];
 
-    // Alte Sitzungen derselben Eule bereinigen
     removeDuplicateByName(cleanName, socket.id);
 
     activePlayers[socket.id] = {
@@ -139,6 +138,7 @@ io.on('connection', (socket) => {
       x: 780 + Math.floor(Math.random() * 80 - 40),
       y: 660 + Math.floor(Math.random() * 80 - 40),
       dir: 0,
+      inCar: false,
       muted: false
     };
 
@@ -166,20 +166,22 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
-  // 2. Bewegung & Blickrichtung der Eule synchronisieren
+  // 2. Bewegung, Blickrichtung & Auto-Status synchronisieren
   socket.on('playerMovement', (pos) => {
     if (activePlayers[socket.id]) {
       activePlayers[socket.id].x = pos.x;
       activePlayers[socket.id].y = pos.y;
       activePlayers[socket.id].zone = pos.zone;
       activePlayers[socket.id].dir = pos.dir || 0;
+      activePlayers[socket.id].inCar = !!pos.inCar;
       socket.broadcast.emit('playerMoved', {
         id: socket.id,
         name: activePlayers[socket.id].name,
         x: pos.x,
         y: pos.y,
         zone: pos.zone,
-        dir: pos.dir || 0
+        dir: pos.dir || 0,
+        inCar: !!pos.inCar
       });
     }
   });
