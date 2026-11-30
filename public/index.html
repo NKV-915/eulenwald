@@ -11,7 +11,6 @@
       margin: 0; background: #1e272e; color: #f5f6fa;
       display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden;
     }
-    /* Pergament-Fenster für Login & Eulen-Editor */
     #login-modal {
       background: #f3e5ab; color: #2c1e16; padding: 24px; border-radius: 12px; width: 480px;
       border: 6px solid #6f4e37; box-shadow: 0 15px 35px rgba(0,0,0,0.7);
@@ -26,9 +25,9 @@
     .tab-btn.active { background: #6f4e37; color: #fff; }
     .field { margin-bottom: 12px; }
     label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 4px; }
-    input[type="text"], input[type="password"], select {
+    input[type="text"], input[type="password"], select, textarea {
       width: 100%; padding: 8px; border: 2px solid #8b5a2b; border-radius: 6px;
-      background: #fffdf5; font-size: 14px; font-weight: bold;
+      background: #fffdf5; font-size: 13px; font-weight: bold;
     }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -38,67 +37,70 @@
     }
     .action-btn:hover { background: #388e3c; }
 
-    /* Spiel-Container */
     #game-wrapper {
       display: none; position: relative; width: 960px; height: 640px;
       border: 6px solid #6f4e37; border-radius: 10px; box-shadow: 0 15px 40px rgba(0,0,0,0.8);
     }
 
-    /* Oberes HUD */
     #top-bar {
       position: absolute; top: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: space-between; pointer-events: none;
+      display: flex; justify-content: space-between; pointer-events: none; z-index: 10;
     }
     .hud-panel {
-      background: rgba(44, 30, 22, 0.88); border: 3px solid #c89d66; color: #f3e5ab;
-      padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: bold;
+      background: rgba(44, 30, 22, 0.9); border: 3px solid #c89d66; color: #f3e5ab;
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: bold;
       pointer-events: auto;
     }
     .travel-btns button {
-      background: #6f4e37; color: #fff; border: 1px solid #c89d66; padding: 4px 8px;
-      border-radius: 4px; cursor: pointer; font-size: 12px; margin-left: 4px;
+      background: #6f4e37; color: #fff; border: 1px solid #c89d66; padding: 4px 7px;
+      border-radius: 4px; cursor: pointer; font-size: 11px; margin-left: 3px;
     }
     .travel-btns button:hover { background: #8b5a2b; }
 
-    /* Tibia-Chat unten links */
     #chat-box {
-      position: absolute; bottom: 12px; left: 12px; width: 390px;
-      background: rgba(243, 229, 171, 0.92); border: 4px solid #6f4e37;
-      border-radius: 8px; padding: 8px; color: #2c1e16;
+      position: absolute; bottom: 12px; left: 12px; width: 370px;
+      background: rgba(243, 229, 171, 0.93); border: 4px solid #6f4e37;
+      border-radius: 8px; padding: 8px; color: #2c1e16; z-index: 10;
     }
     #chat-log {
-      height: 105px; overflow-y: auto; font-size: 12px; line-height: 1.35; margin-bottom: 6px;
+      height: 100px; overflow-y: auto; font-size: 12px; line-height: 1.35; margin-bottom: 6px;
     }
     #chat-input {
       width: 100%; padding: 6px; border: 2px solid #6f4e37; border-radius: 4px;
       background: #fff; font-size: 13px;
     }
 
-    /* Inventar-Leiste unten rechts */
     #inventory-bar {
       position: absolute; bottom: 12px; right: 12px;
       background: rgba(44, 30, 22, 0.92); border: 4px solid #c89d66;
-      border-radius: 8px; padding: 8px 14px; color: #f3e5ab; font-size: 13px;
-      display: flex; gap: 14px; align-items: center;
+      border-radius: 8px; padding: 8px 10px; color: #f3e5ab; font-size: 12px;
+      display: flex; gap: 10px; align-items: center; z-index: 10;
     }
-    .build-btn {
-      background: #d35400; color: #fff; border: 2px solid #f39c12; padding: 5px 10px;
-      border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px;
+    .ui-btn {
+      background: #d35400; color: #fff; border: 2px solid #f39c12; padding: 5px 8px;
+      border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 11px;
     }
-    .build-btn:hover { background: #e67e22; }
+    .ui-btn:hover { background: #e67e22; }
+    .mail-btn { background: #2980b9; border-color: #3498db; }
+    .shop-btn { background: #8e44ad; border-color: #9b59b6; }
+    .teacher-btn { background: #2c3e50; border-color: #95a5a6; }
 
-    /* Quest-Dialogfenster (Modal) */
-    #quest-modal {
+    /* Pergament-Popups (Quests, Post, Shop, Lehrer) */
+    .modal-box {
       display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 460px; background: #f3e5ab; color: #2c1e16; border: 6px solid #6f4e37;
-      border-radius: 12px; padding: 20px; z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      width: 520px; max-height: 540px; overflow-y: auto;
+      background: #f3e5ab; color: #2c1e16; border: 6px solid #6f4e37;
+      border-radius: 12px; padding: 20px; z-index: 100; box-shadow: 0 10px 35px rgba(0,0,0,0.85);
     }
     .quest-option {
       display: block; width: 100%; text-align: left; padding: 10px; margin: 6px 0;
       background: #fffdf5; border: 2px solid #8b5a2b; border-radius: 6px;
-      cursor: pointer; font-weight: bold; font-size: 14px;
+      cursor: pointer; font-weight: bold; font-size: 13px;
     }
     .quest-option:hover { background: #ffeaa7; }
+    .letter-card {
+      background: #fffdf5; border: 2px solid #c89d66; padding: 8px; border-radius: 6px; margin-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -164,11 +166,12 @@
   <div id="game-wrapper">
     <div id="top-bar">
       <div class="hud-panel">
-        🦉 <span id="hud-name">-</span> | Clan: <span id="hud-house" style="color:#f1c40f;">-</span> | Dorf-Stufe: <span id="hud-vlevel">1</span>
+        🦉 <span id="hud-name">-</span> | <span id="hud-house" style="color:#f1c40f;">-</span> | Dorf-Stufe: <span id="hud-vlevel">1</span>
       </div>
       <div class="hud-panel travel-btns">
-        Reisen:
+        Orte:
         <button onclick="changeZone('marktplatz')">Marktplatz</button>
+        <button onclick="changeZone('baumhaus')">🏠 Mein Baumhaus</button>
         <button onclick="changeZone('Schneeeulen')">Schneeeulen</button>
         <button onclick="changeZone('Waldkäuze')">Waldkäuze</button>
         <button onclick="changeZone('Schleiereulen')">Schleiereulen</button>
@@ -179,26 +182,114 @@
     <!-- TIBIA CHAT -->
     <div id="chat-box">
       <div id="chat-log">
-        <div><strong>System:</strong> Drücke ENTER zum Chatten. Klicke auf eine NPC-Eule für Deutsch-Aufgaben!</div>
+        <div><strong>System:</strong> Drücke ENTER zum Chatten. Klicke auf NPC-Eulen für Aufgaben!</div>
       </div>
       <input type="text" id="chat-input" placeholder="Schreibe auf Deutsch (Enter)..." maxlength="90">
     </div>
 
-    <!-- INVENTAR & DORFAUSBAU -->
+    <!-- INVENTAR & AKTIONEN -->
     <div id="inventory-bar">
-      <span>🪵 Holz: <strong id="inv-wood">0</strong></span>
-      <span>🪨 Stein: <strong id="inv-stone">0</strong></span>
-      <span>🪶 Goldfedern: <strong id="inv-feathers">0</strong></span>
-      <button class="build-btn" onclick="donateToVillage()">+1 Holz ins Dorf verbauen</button>
+      <span>🪵 <strong id="inv-wood">0</strong></span>
+      <span>🪨 <strong id="inv-stone">0</strong></span>
+      <span>🪶 <strong id="inv-feathers">0</strong></span>
+      <button class="ui-btn" onclick="donateToVillage()" title="Spende 1 Holz für dein Clan-Dorf">+1 Dorf</button>
+      <button class="ui-btn shop-btn" onclick="openShop()">🛋️ Möbel</button>
+      <button class="ui-btn mail-btn" onclick="openMail()">✉️ Eulen-Post</button>
+      <button class="ui-btn teacher-btn" onclick="openTeacher()">🎓 Lehrer</button>
     </div>
 
-    <!-- NPC QUEST FENSTER -->
-    <div id="quest-modal">
+    <!-- 1. NPC QUEST MODAL -->
+    <div id="quest-modal" class="modal-box">
       <h2 id="quest-npc-name" style="margin-top:0; color:#5c3a21;">Professor Uhu</h2>
       <p id="quest-story" style="font-size:14px; line-height:1.4;"></p>
       <div id="quest-options"></div>
       <p id="quest-feedback" style="font-weight:bold; margin-top:10px;"></p>
-      <button onclick="closeQuest()" style="margin-top:8px; padding:6px 12px; cursor:pointer;">Schließen</button>
+      <button onclick="closeModals()" style="margin-top:8px; padding:6px 12px; cursor:pointer;">Schließen</button>
+    </div>
+
+    <!-- 2. MÖBEL-LADEN FÜR DAS EIGENE BAUMHAUS -->
+    <div id="shop-modal" class="modal-box">
+      <h2 style="margin-top:0; color:#5c3a21;">🛋️ Baumhaus-Einrichtung</h2>
+      <p style="font-size:13px;">Kaufe Möbel mit deinen Goldfedern (🪶). Du siehst sie sofort unter <strong>„🏠 Mein Baumhaus“</strong>!</p>
+      <button class="quest-option" onclick="buyItem('bookshelf', 'Bücherregal', 10)">📚 Bücherregal (10 Goldfedern)</button>
+      <button class="quest-option" onclick="buyItem('carpet', 'Roter Kuschelteppich', 8)">🟥 Roter Kuschelteppich (8 Goldfedern)</button>
+      <button class="quest-option" onclick="buyItem('fireplace', 'Gemütlicher Kamin', 15)">🔥 Gemütlicher Kamin (15 Goldfedern)</button>
+      <button class="quest-option" onclick="buyItem('plant', 'Große Zimmerpflanze', 5)">🪴 Große Zimmerpflanze (5 Goldfedern)</button>
+      <button onclick="closeModals()" style="margin-top:10px; padding:6px 12px; cursor:pointer;">Schließen</button>
+    </div>
+
+    <!-- 3. EULEN-POSTSYSTEM -->
+    <div id="mail-modal" class="modal-box">
+      <h2 style="margin-top:0; color:#5c3a21;">✉️ Eulen-Postamt</h2>
+      <div class="tabs">
+        <button class="tab-btn active" id="mail-tab-in" onclick="showMailTab('in')">Posteingang</button>
+        <button class="tab-btn" id="mail-tab-out" onclick="showMailTab('out')">Brief schreiben</button>
+      </div>
+      <div id="mail-inbox"></div>
+      <div id="mail-compose" style="display:none;">
+        <div class="field">
+          <label>An welche Eule? (Exakter Eulen-Name):</label>
+          <input type="text" id="mail-to" placeholder="z.B. Luna">
+        </div>
+        <div class="field">
+          <label>Betreff:</label>
+          <input type="text" id="mail-subject" placeholder="z.B. Einladung in mein Baumhaus">
+        </div>
+        <div class="field">
+          <label>Nachricht auf Deutsch (Anrede & Gruß nicht vergessen!):</label>
+          <textarea id="mail-body" rows="4" placeholder="Liebe/r ..., ich lade dich herzlich ein! Viele Grüße, ..."></textarea>
+        </div>
+        <button class="action-btn" onclick="sendOwlLetter()">Eule losschicken 🦉✉️</button>
+      </div>
+      <button onclick="closeModals()" style="margin-top:10px; padding:6px 12px; cursor:pointer;">Schließen</button>
+    </div>
+
+    <!-- 4. LEHRER-DASHBOARD -->
+    <div id="teacher-modal" class="modal-box">
+      <h2 style="margin-top:0; color:#5c3a21;">🎓 Lehrer-Steuerpult</h2>
+      <div id="teacher-login-view">
+        <label>Lehrer-Passwort eingeben:</label>
+        <input type="password" id="teacher-pin-input" placeholder="Standard: lehrer2026">
+        <button class="action-btn" onclick="verifyTeacher()">Anmelden</button>
+      </div>
+      <div id="teacher-panel-view" style="display:none;">
+        <h3 style="margin-bottom:6px;">Neue DaF-Quest erstellen</h3>
+        <div class="row">
+          <div class="field"><label>NPC-Name:</label><input type="text" id="tq-npc" value="Professor Uhu"></div>
+          <div class="field">
+            <label>Ort:</label>
+            <select id="tq-zone">
+              <option value="marktplatz">Marktplatz</option>
+              <option value="Schneeeulen">Schneeeulen</option>
+              <option value="Waldkäuze">Waldkäuze</option>
+              <option value="Schleiereulen">Schleiereulen</option>
+              <option value="Uhus">Uhus</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Aufgabentext / Geschichte:</label><textarea id="tq-story" rows="2" placeholder="z.B. Ergänze das Verb: Morgen ___ ich nach Wien."></textarea></div>
+        <div class="row">
+          <div class="field"><label>Antwort 1:</label><input type="text" id="tq-opt1" placeholder="fahre"></div>
+          <div class="field"><label>Antwort 2:</label><input type="text" id="tq-opt2" placeholder="fährst"></div>
+          <div class="field"><label>Antwort 3:</label><input type="text" id="tq-opt3" placeholder="fahren"></div>
+        </div>
+        <div class="field">
+          <label>Welche Antwort ist richtig?</label>
+          <select id="tq-correct">
+            <option value="0">Antwort 1</option>
+            <option value="1">Antwort 2</option>
+            <option value="2">Antwort 3</option>
+          </select>
+        </div>
+        <button class="action-btn" onclick="createTeacherQuest()">Quest sofort ins Spiel stellen</button>
+
+        <hr style="margin:15px 0;">
+        <h3 style="margin-bottom:6px;">Aktive Schülerinnen (Stummschalten)</h3>
+        <div id="teacher-players-list" style="font-size:12px;"></div>
+        <h3 style="margin-bottom:6px;">Letzte Chat-Nachrichten</h3>
+        <div id="teacher-chat-list" style="max-height:120px; overflow-y:auto; background:#fff; padding:6px; font-size:11px;"></div>
+      </div>
+      <button onclick="closeModals()" style="margin-top:10px; padding:6px 12px; cursor:pointer;">Schließen</button>
     </div>
   </div>
 
@@ -209,15 +300,16 @@
     let villageData = {};
     let phaserGame = null;
     let currentScene = null;
+    let verifiedTeacherPin = '';
 
-    // DaF/DaZ Quests der NPC-Eulen
-    const DAF_QUESTS = [
+    // Standard-Quests + vom Lehrer erstellte Quests
+    const BASE_QUESTS = [
       {
         id: 'q_artikel_1',
         npcName: 'Bäckerin Schleiereule',
         zone: 'marktplatz',
-        x: 330, y: 250,
-        story: '„Hallo! Ich backe gerade Brot für das Dorffest, aber mir fehlt ein Wort. Welcher Artikel ist richtig? Ich brauche noch ___ frische Milch!“',
+        x: 320, y: 240,
+        story: '„Hallo! Ich backe Brot für das Dorffest. Welcher Artikel ist richtig? Ich brauche noch ___ frische Milch!“',
         options: [
           { text: 'der frische Milch', correct: false },
           { text: 'die frische Milch', correct: true },
@@ -229,8 +321,8 @@
         id: 'q_verb_1',
         npcName: 'Baumeister Waldkauz',
         zone: 'marktplatz',
-        x: 640, y: 260,
-        story: '„Wir bauen ein neues Baumhaus! Hilf mir mit dem Satz: Gestern ___ wir viele Bretter gesägt.“',
+        x: 650, y: 250,
+        story: '„Wir bauen ein Baumhaus! Hilf mir mit dem Perfekt: Gestern ___ wir viele Bretter gesägt.“',
         options: [
           { text: 'haben', correct: true },
           { text: 'sind', correct: false },
@@ -242,8 +334,8 @@
         id: 'q_praep_1',
         npcName: 'Bibliothekarin Schneeeule',
         zone: 'Schneeeulen',
-        x: 480, y: 240,
-        story: '„Willkommen im Dorf der Schneeeulen! Wo liegt das alte Zauberbuch? Es liegt ___ dem Tisch.“',
+        x: 480, y: 230,
+        story: '„Wo liegt das alte Zauberbuch? Es liegt ___ dem Tisch.“',
         options: [
           { text: 'auf', correct: true },
           { text: 'in', correct: false },
@@ -252,6 +344,7 @@
         rewardWood: 1, rewardStone: 3, rewardFeathers: 8
       }
     ];
+    let allQuests = [...BASE_QUESTS];
 
     function switchMode(newMode) {
       isNewMode = newMode;
@@ -286,6 +379,9 @@
         }
         myPlayer = res.player;
         villageData = res.villageProgress;
+        if (res.customQuests) {
+          allQuests = [...BASE_QUESTS, ...res.customQuests];
+        }
         document.getElementById('login-modal').style.display = 'none';
         document.getElementById('game-wrapper').style.display = 'block';
         updateHUD();
@@ -305,9 +401,13 @@
       }
     }
 
+    function closeModals() {
+      document.querySelectorAll('.modal-box').forEach(m => m.style.display = 'none');
+    }
+
     function donateToVillage() {
       if (myPlayer.wood <= 0) {
-        alert('Du hast kein Holz mehr! Löse eine Aufgabe bei einer NPC-Eule, um neues Holz zu bekommen.');
+        alert('Du hast kein Holz mehr! Löse zuerst eine Aufgabe bei einer NPC-Eule.');
         return;
       }
       socket.emit('contributeVillage', { type: 'wood' });
@@ -315,15 +415,17 @@
 
     function changeZone(newZone) {
       if (!myPlayer || !currentScene) return;
-      myPlayer.zone = newZone;
+      // Eigenes Baumhaus bekommt eindeutige ID pro Eule
+      myPlayer.zone = (newZone === 'baumhaus') ? ('baumhaus_' + myPlayer.name) : newZone;
       myPlayer.x = 480;
       myPlayer.y = 360;
       socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
       currentScene.renderEnvironment();
     }
 
-    // Quest UI Funktionen
+    // --- QUESTS ---
     function openQuest(quest) {
+      closeModals();
       document.getElementById('quest-modal').style.display = 'block';
       document.getElementById('quest-npc-name').innerText = '🦉 ' + quest.npcName;
       document.getElementById('quest-story').innerText = quest.story;
@@ -339,7 +441,7 @@
           if (opt.correct) {
             document.getElementById('quest-feedback').style.color = '#27ae60';
             document.getElementById('quest-feedback').innerText =
-              `Richtig! Du erhältst +${quest.rewardWood} Holz, +${quest.rewardStone} Stein, +${quest.rewardFeathers} Goldfedern!`;
+              `Richtig! +${quest.rewardWood} Holz, +${quest.rewardStone} Stein, +${quest.rewardFeathers} Goldfedern!`;
             socket.emit('completeQuest', {
               questId: quest.id,
               rewardWood: quest.rewardWood,
@@ -355,11 +457,124 @@
       });
     }
 
-    function closeQuest() {
-      document.getElementById('quest-modal').style.display = 'none';
+    // --- MÖBEL SHOP ---
+    function openShop() {
+      closeModals();
+      document.getElementById('shop-modal').style.display = 'block';
     }
 
-    // PHASER 3 ENGINE (16-BIT PIXEL ART WELT)
+    function buyItem(type, label, cost) {
+      if (myPlayer.feathers < cost) {
+        alert('Nicht genug Goldfedern! Löse Aufgaben bei NPC-Eulen, um Federn zu sammeln.');
+        return;
+      }
+      socket.emit('buyFurniture', { type, label, cost });
+      alert(`${label} gekauft! Gehe oben auf „🏠 Mein Baumhaus“, um es anzusehen.`);
+    }
+
+    // --- EULEN-POST ---
+    function openMail() {
+      closeModals();
+      document.getElementById('mail-modal').style.display = 'block';
+      showMailTab('in');
+    }
+
+    function showMailTab(tab) {
+      document.getElementById('mail-tab-in').classList.toggle('active', tab === 'in');
+      document.getElementById('mail-tab-out').classList.toggle('active', tab === 'out');
+      document.getElementById('mail-inbox').style.display = (tab === 'in') ? 'block' : 'none';
+      document.getElementById('mail-compose').style.display = (tab === 'out') ? 'block' : 'none';
+
+      if (tab === 'in') {
+        const inbox = document.getElementById('mail-inbox');
+        inbox.innerHTML = '<p>Eulenpost wird abgerufen...</p>';
+        socket.emit('getMyLetters', (letters) => {
+          if (!letters || letters.length === 0) {
+            inbox.innerHTML = '<p>Du hast noch keine Briefe erhalten.</p>';
+            return;
+          }
+          inbox.innerHTML = letters.map(l => `
+            <div class="letter-card">
+              <strong>Von: ${l.sender}</strong> | <em>${l.subject}</em>
+              <p style="margin:6px 0 0 0; font-size:13px;">${l.body}</p>
+            </div>
+          `).join('');
+        });
+      }
+    }
+
+    function sendOwlLetter() {
+      const recipient = document.getElementById('mail-to').value;
+      const subject = document.getElementById('mail-subject').value;
+      const body = document.getElementById('mail-body').value;
+      if (!recipient || !body) {
+        alert('Bitte Empfänger und Nachricht eingeben!');
+        return;
+      }
+      socket.emit('sendLetter', { recipient, subject, body }, () => {
+        alert('Deine Post-Eule ist losgeflogen!');
+        document.getElementById('mail-subject').value = '';
+        document.getElementById('mail-body').value = '';
+        showMailTab('in');
+      });
+    }
+
+    // --- LEHRER DASHBOARD ---
+    function openTeacher() {
+      closeModals();
+      document.getElementById('teacher-modal').style.display = 'block';
+    }
+
+    function verifyTeacher() {
+      const pin = document.getElementById('teacher-pin-input').value;
+      socket.emit('teacherLogin', pin, (res) => {
+        if (!res.success) {
+          alert('Falsches Lehrer-Passwort!');
+          return;
+        }
+        verifiedTeacherPin = pin;
+        document.getElementById('teacher-login-view').style.display = 'none';
+        document.getElementById('teacher-panel-view').style.display = 'block';
+
+        const pList = document.getElementById('teacher-players-list');
+        pList.innerHTML = res.activePlayers.map(p =>
+          `<div>🦉 ${p.name} (${p.house}) <button onclick="muteStudent('${p.id}')">Stumm an/aus</button></div>`
+        ).join('') || 'Niemand online';
+
+        const cList = document.getElementById('teacher-chat-list');
+        cList.innerHTML = res.chatHistory.map(c =>
+          `<div>[${c.time}] <strong>${c.name}:</strong> ${c.message}</div>`
+        ).join('') || 'Noch keine Nachrichten';
+      });
+    }
+
+    function muteStudent(targetId) {
+      socket.emit('teacherToggleMute', { pin: verifiedTeacherPin, targetId });
+      alert('Stummschaltung umgeschaltet.');
+    }
+
+    function createTeacherQuest() {
+      const story = document.getElementById('tq-story').value;
+      const opt1 = document.getElementById('tq-opt1').value;
+      const opt2 = document.getElementById('tq-opt2').value;
+      const opt3 = document.getElementById('tq-opt3').value;
+      if (!story || !opt1 || !opt2 || !opt3) {
+        alert('Bitte Aufgabentext und alle 3 Antwortmöglichkeiten ausfüllen.');
+        return;
+      }
+      socket.emit('teacherAddQuest', {
+        pin: verifiedTeacherPin,
+        npcName: document.getElementById('tq-npc').value,
+        zone: document.getElementById('tq-zone').value,
+        story, opt1, opt2, opt3,
+        correctIndex: parseInt(document.getElementById('tq-correct').value)
+      }, () => {
+        alert('Neue Aufgabe wurde gespeichert und erscheint jetzt für alle Schülerinnen im Spiel!');
+        document.getElementById('tq-story').value = '';
+      });
+    }
+
+    // --- PHASER 3 ENGINE ---
     function startPhaser() {
       const config = {
         type: Phaser.AUTO,
@@ -367,10 +582,7 @@
         height: 640,
         parent: 'game-wrapper',
         pixelArt: true,
-        scene: {
-          create: createScene,
-          update: updateScene
-        }
+        scene: { create: createScene, update: updateScene }
       };
       phaserGame = new Phaser.Game(config);
     }
@@ -383,53 +595,81 @@
       this.cursors = this.input.keyboard.createCursorKeys();
       this.wasd = this.input.keyboard.addKeys('W,A,S,D');
 
-      // Funktion zum Zeichnen der 16-Bit Dorf-Welt je nach Gebiet
       this.renderEnvironment = () => {
         const g = this.envGraphics;
         g.clear();
 
-        const zoneColors = {
-          'marktplatz': { grass: 0x588c4b, path: 0xc2b280, title: 'Zentraler Marktplatz' },
-          'Schneeeulen': { grass: 0xdff9fb, path: 0x95afc0, title: 'Dorf der Schneeeulen (Norden)' },
-          'Waldkäuze': { grass: 0x2ecc71, path: 0xa1887f, title: 'Baumhaus-Dorf der Waldkäuze' },
-          'Schleiereulen': { grass: 0x4834d4, path: 0xbe2edd, title: 'Sternwarte der Schleiereulen' },
-          'Uhus': { grass: 0x6ab04c, path: 0x7f8c8d, title: 'Felsendorf der Uhus' }
-        };
-        const theme = zoneColors[myPlayer.zone] || zoneColors['marktplatz'];
+        // Wenn die Eule in ihrem eigenen Baumhaus-Zimmer ist:
+        if (myPlayer.zone.startsWith('baumhaus_')) {
+          g.fillStyle(0x5c3a21, 1); // Holzwände
+          g.fillRect(0, 0, 960, 640);
+          g.fillStyle(0xa67c52, 1); // Holzdielenboden
+          g.fillRect(140, 120, 680, 400);
 
-        // Boden
-        g.fillStyle(theme.grass, 1);
-        g.fillRect(0, 0, 960, 640);
+          // Gekaufte Möbel zeichnen
+          (myPlayer.furniture || []).forEach(item => {
+            if (item.type === 'carpet') {
+              g.fillStyle(0xc0392b, 1);
+              g.fillRect(item.x - 45, item.y - 25, 90, 50);
+            } else if (item.type === 'bookshelf') {
+              g.fillStyle(0x4e342e, 1);
+              g.fillRect(item.x - 25, item.y - 35, 50, 70);
+              g.fillStyle(0xf1c40f, 1);
+              g.fillRect(item.x - 18, item.y - 25, 36, 8);
+              g.fillStyle(0x3498db, 1);
+              g.fillRect(item.x - 18, item.y - 5, 36, 8);
+            } else if (item.type === 'fireplace') {
+              g.fillStyle(0x7f8c8d, 1);
+              g.fillRect(item.x - 30, item.y - 30, 60, 60);
+              g.fillStyle(0xe67e22, 1);
+              g.fillCircle(item.x, item.y + 10, 14);
+            } else if (item.type === 'plant') {
+              g.fillStyle(0xd35400, 1);
+              g.fillRect(item.x - 12, item.y + 5, 24, 20);
+              g.fillStyle(0x27ae60, 1);
+              g.fillCircle(item.x, item.y - 8, 18);
+            }
+          });
+        } else {
+          // Außenwelten (Marktplatz & 4 Dörfer)
+          const zoneColors = {
+            'marktplatz': { grass: 0x588c4b, path: 0xc2b280 },
+            'Schneeeulen': { grass: 0xdff9fb, path: 0x95afc0 },
+            'Waldkäuze': { grass: 0x2ecc71, path: 0xa1887f },
+            'Schleiereulen': { grass: 0x4834d4, path: 0xbe2edd },
+            'Uhus': { grass: 0x6ab04c, path: 0x7f8c8d }
+          };
+          const theme = zoneColors[myPlayer.zone] || zoneColors['marktplatz'];
 
-        // Pixel-Blumen / Grasbüschel
-        g.fillStyle(0xf1c40f, 0.8);
-        for (let i = 0; i < 40; i++) {
-          g.fillRect((i * 73) % 920 + 20, (i * 137) % 580 + 30, 4, 4);
+          g.fillStyle(theme.grass, 1);
+          g.fillRect(0, 0, 960, 640);
+
+          g.fillStyle(0xf1c40f, 0.8);
+          for (let i = 0; i < 40; i++) {
+            g.fillRect((i * 73) % 920 + 20, (i * 137) % 580 + 30, 4, 4);
+          }
+
+          g.fillStyle(theme.path, 1);
+          g.fillRect(430, 0, 100, 640);
+          g.fillRect(0, 290, 960, 80);
+
+          g.fillStyle(0x7f8c8d, 1);
+          g.fillCircle(480, 330, 42);
+          g.fillStyle(0x3498db, 1);
+          g.fillCircle(480, 330, 30);
+
+          const vLevel = (villageData[myPlayer.zone] && villageData[myPlayer.zone].level) || 1;
+          drawCottage(g, 160, 140, 0x8d6e63, 0xd35400);
+          drawCottage(g, 740, 140, 0x8d6e63, 0x2980b9);
+          if (vLevel >= 2) drawCottage(g, 160, 460, 0x6d4c41, 0x27ae60);
+          if (vLevel >= 3) drawCottage(g, 740, 460, 0x6d4c41, 0x8e44ad);
         }
 
-        // Gepflasterte Wege
-        g.fillStyle(theme.path, 1);
-        g.fillRect(430, 0, 100, 640);
-        g.fillRect(0, 290, 960, 80);
-
-        // Brunnen in der Mitte
-        g.fillStyle(0x7f8c8d, 1);
-        g.fillCircle(480, 330, 42);
-        g.fillStyle(0x3498db, 1);
-        g.fillCircle(480, 330, 30);
-
-        // Baumhäuser / Dorfhäuser (je nach Ausbaustufe mehr Häuser!)
-        const vLevel = (villageData[myPlayer.zone] && villageData[myPlayer.zone].level) || 1;
-        drawCottage(g, 160, 140, 0x8d6e63, 0xd35400);
-        drawCottage(g, 740, 140, 0x8d6e63, 0x2980b9);
-        if (vLevel >= 2) drawCottage(g, 160, 460, 0x6d4c41, 0x27ae60);
-        if (vLevel >= 3) drawCottage(g, 740, 460, 0x6d4c41, 0x8e44ad);
-
-        // Alte NPCs entfernen und NPCs dieser Zone zeichnen
+        // NPCs dieser Zone neu zeichnen
         this.npcSprites.forEach(n => n.destroy());
         this.npcSprites = [];
 
-        DAF_QUESTS.filter(q => q.zone === myPlayer.zone).forEach(q => {
+        allQuests.filter(q => q.zone === myPlayer.zone).forEach(q => {
           const npcContainer = createOwlSprite(this, q.x, q.y, {
             name: '❗ ' + q.npcName,
             featherColor: '#f39c12',
@@ -441,18 +681,18 @@
           npcContainer.on('pointerdown', () => openQuest(q));
           this.npcSprites.push(npcContainer);
         });
+
+        // Sichtbarkeit der anderen Spieler aktualisieren
+        Object.values(this.otherPlayers).forEach(op => {
+          op.setVisible(op.zone === myPlayer.zone);
+        });
       };
 
       this.renderEnvironment();
-
-      // Eigene Eule erstellen
       this.myOwl = createOwlSprite(this, myPlayer.x, myPlayer.y, myPlayer);
 
-      // Multiplayer Events
       socket.on('currentPlayers', (players) => {
-        Object.values(players).forEach(p => {
-          if (p.id !== socket.id) this.addOtherOwl(p);
-        });
+        Object.values(players).forEach(p => { if (p.id !== socket.id) this.addOtherOwl(p); });
       });
       socket.on('newPlayer', (p) => this.addOtherOwl(p));
       socket.on('playerMoved', (data) => {
@@ -464,13 +704,9 @@
         }
       });
       socket.on('playerDisconnected', (id) => {
-        if (this.otherPlayers[id]) {
-          this.otherPlayers[id].destroy();
-          delete this.otherPlayers[id];
-        }
+        if (this.otherPlayers[id]) { this.otherPlayers[id].destroy(); delete this.otherPlayers[id]; }
       });
 
-      // Tibia-Chat Sprechblase über der Eule
       socket.on('playerChatted', (data) => {
         const log = document.getElementById('chat-log');
         const line = document.createElement('div');
@@ -489,12 +725,19 @@
         myPlayer.wood = updated.wood;
         myPlayer.stone = updated.stone;
         myPlayer.feathers = updated.feathers;
+        myPlayer.furniture = updated.furniture || [];
         updateHUD();
+        if (myPlayer.zone.startsWith('baumhaus_')) this.renderEnvironment();
       });
 
       socket.on('villageUpdated', (vData) => {
         villageData = vData;
         updateHUD();
+        this.renderEnvironment();
+      });
+
+      socket.on('questsUpdated', (customList) => {
+        allQuests = [...BASE_QUESTS, ...customList];
         this.renderEnvironment();
       });
 
@@ -509,8 +752,8 @@
 
     function updateScene() {
       if (!this.myOwl || !myPlayer) return;
-      const chatInput = document.getElementById('chat-input');
-      if (document.activeElement === chatInput) return;
+      const activeTag = document.activeElement.tagName.toLowerCase();
+      if (activeTag === 'input' || activeTag === 'textarea') return;
 
       let moved = false;
       const speed = 3;
@@ -528,7 +771,6 @@
         socket.emit('playerMovement', { x: myPlayer.x, y: myPlayer.y, zone: myPlayer.zone });
       }
 
-      // Sprechblasen nach 6 Sekunden ausblenden
       [this.myOwl, ...Object.values(this.otherPlayers)].forEach(owl => {
         if (owl.bubbleText && owl.bubbleTimer && Date.now() > owl.bubbleTimer) {
           owl.bubbleText.setText('');
@@ -536,41 +778,35 @@
       });
     }
 
-    // Hilfsfunktion: Pixel-Art Haus zeichnen
     function drawCottage(g, x, y, wallColor, roofColor) {
       g.fillStyle(wallColor, 1);
       g.fillRect(x - 45, y - 20, 90, 60);
       g.fillStyle(roofColor, 1);
       g.fillTriangle(x - 55, y - 20, x + 55, y - 20, x, y - 65);
       g.fillStyle(0x3e2723, 1);
-      g.fillRect(x - 12, y + 10, 24, 30); // Tür
+      g.fillRect(x - 12, y + 10, 24, 30);
       g.fillStyle(0xf1c40f, 1);
-      g.fillRect(x - 32, y - 5, 14, 14); // Fenster
+      g.fillRect(x - 32, y - 5, 14, 14);
       g.fillRect(x + 18, y - 5, 14, 14);
     }
 
-    // Hilfsfunktion: 16-Bit Eulen-Figur mit Flügeln, großen Augen, Schal & Hut zeichnen
     function createOwlSprite(scene, x, y, data) {
       const container = scene.add.container(x, y);
       const g = scene.add.graphics();
       const featherHex = Phaser.Display.Color.HexStringToColor(data.featherColor || '#8d6e63').color;
       const scarfHex = Phaser.Display.Color.HexStringToColor(data.scarfColor || '#27ae60').color;
 
-      // Schatten
       g.fillStyle(0x000000, 0.3);
       g.fillEllipse(0, 18, 26, 10);
 
-      // Eulen-Körper & Flügel
       g.fillStyle(featherHex, 1);
       g.fillRoundedRect(-14, -16, 28, 32, 10);
-      g.fillRect(-18, -8, 6, 18); // Linker Flügel
-      g.fillRect(12, -8, 6, 18);  // Rechter Flügel
+      g.fillRect(-18, -8, 6, 18);
+      g.fillRect(12, -8, 6, 18);
 
-      // Heller Bauch
       g.fillStyle(0xfff8e7, 0.85);
       g.fillRoundedRect(-9, -2, 18, 15, 6);
 
-      // Große Eulen-Augen + Schnabel
       g.fillStyle(0xffffff, 1);
       g.fillCircle(-6, -10, 5);
       g.fillCircle(6, -10, 5);
@@ -578,13 +814,11 @@
       g.fillCircle(-6, -10, 2);
       g.fillCircle(6, -10, 2);
       g.fillStyle(0xf39c12, 1);
-      g.fillTriangle(-3, -6, 3, -6, 0, -1); // Schnabel
+      g.fillTriangle(-3, -6, 3, -6, 0, -1);
 
-      // Haus-Schal
       g.fillStyle(scarfHex, 1);
       g.fillRect(-13, 0, 26, 5);
 
-      // Optionaler Hut
       if (data.hatType === 'wizard') {
         g.fillStyle(0x2c3e50, 1);
         g.fillTriangle(-14, -16, 14, -16, 0, -34);
@@ -598,13 +832,11 @@
 
       container.add(g);
 
-      // Name über der Eule
       const nameTag = scene.add.text(0, -38, data.name, {
         fontSize: '12px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 3
       }).setOrigin(0.5);
       container.add(nameTag);
 
-      // Tibia-Sprechblase (gelber Text ganz oben)
       const bubbleText = scene.add.text(0, -56, '', {
         fontSize: '13px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000000', strokeThickness: 3
       }).setOrigin(0.5);
@@ -614,17 +846,17 @@
       return container;
     }
 
-    // Chat-Steuerung (Enter)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         const input = document.getElementById('chat-input');
+        const activeTag = document.activeElement.tagName.toLowerCase();
         if (document.activeElement === input) {
           if (input.value.trim() !== '') {
             socket.emit('chatMessage', input.value);
             input.value = '';
           }
           input.blur();
-        } else {
+        } else if (activeTag !== 'textarea' && activeTag !== 'input') {
           input.focus();
         }
       }
