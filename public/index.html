@@ -372,6 +372,7 @@
 
     function syncKeyboardFocus() {
       if (!currentScene || !currentScene.input || !currentScene.input.keyboard) return;
+      currentScene.input.keyboard.disableGlobalCapture();
       const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
       const isTyping = (tag === 'input' || tag === 'textarea' || tag === 'select');
       currentScene.input.keyboard.enabled = !isTyping;
@@ -819,7 +820,11 @@
       this.physics.world.setBounds(0, 0, 1600, 1200);
       this.cameras.main.setBounds(0, 0, 1600, 1200);
 
+      // Global Capture abschalten & SPACE aus Phaser entfernen, damit Leerzeichen in Textfeldern funktionieren!
+      this.input.keyboard.disableGlobalCapture();
       this.cursors = this.input.keyboard.createCursorKeys();
+      this.input.keyboard.removeKey(Phaser.Input.Keyboard.KeyCodes.SPACE, true);
+
       this.keyW = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W, false);
       this.keyA = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A, false);
       this.keyS = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S, false);
