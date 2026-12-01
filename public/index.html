@@ -843,7 +843,6 @@
         }
       };
 
-      // Synchronisiert das einzige geparkte Auto für alle sichtbar auf dem Marktplatz
       this.syncSharedCarVisuals = () => {
         if (!myPlayer) return;
         const isFreeOnMarktplatz = (myPlayer.zone === 'marktplatz' && !sharedCarState.driverId);
@@ -869,7 +868,6 @@
         }
       };
 
-      // Fragt beim Server das Ein- oder Aussteigen in das einzige Cabrio an
       this.toggleCar = () => {
         if (!myPlayer || myPlayer.zone !== 'marktplatz') return;
         socket.emit('toggleSharedCar', (res) => {
@@ -891,12 +889,6 @@
           this.syncSharedCarVisuals();
         });
       };
-
-      this.input.keyboard.on('keydown-SPACE', () => {
-        if (this.input.keyboard.enabled) {
-          this.toggleCar();
-        }
-      });
 
       this.buildWorldMap = () => {
         this.worldGroup.clear(true, true);
@@ -1251,9 +1243,19 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      const isTyping = (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select');
+
+      if (e.code === 'Space' && !isTyping) {
+        e.preventDefault();
+        if (currentScene && currentScene.toggleCar) {
+          currentScene.toggleCar();
+        }
+        return;
+      }
+
       if (e.key === 'Enter') {
         const input = document.getElementById('chat-input');
-        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
         if (document.activeElement === input) {
           if (input.value.trim() !== '') {
             socket.emit('chatMessage', input.value);
@@ -1261,7 +1263,7 @@
           }
           input.blur();
           syncKeyboardFocus();
-        } else if (activeTag !== 'textarea' && activeTag !== 'input') {
+        } else if (!isTyping && activeTag !== 'button') {
           input.focus();
           syncKeyboardFocus();
         }
