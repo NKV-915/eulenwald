@@ -793,7 +793,10 @@
 
     function preloadScene() {
       this.load.image('raw_owl_sheet', 'assets/owl_sheet.png');
-      this.load.image('raw_house', 'assets/house.png');
+      this.load.image('raw_house_1', 'assets/house_1.png');
+      this.load.image('raw_house_2', 'assets/house_2.png');
+      this.load.image('raw_house_3', 'assets/house_3.png');
+      this.load.image('raw_house_4', 'assets/house_4.png');
       this.load.image('raw_fountain', 'assets/fountain.png');
       this.load.image('raw_tree', 'assets/tree.png');
       this.load.image('raw_car_sheet', 'assets/car_sheet.png');
@@ -804,7 +807,10 @@
 
       this.has4WayOwl = prepare4WayOwlSheet(this);
       this.has4WayCar = prepare4WayCarSheet(this);
-      makeBackgroundTransparent(this, 'raw_house', 'house_clean');
+      makeBackgroundTransparent(this, 'raw_house_1', 'house_1_clean');
+      makeBackgroundTransparent(this, 'raw_house_2', 'house_2_clean');
+      makeBackgroundTransparent(this, 'raw_house_3', 'house_3_clean');
+      makeBackgroundTransparent(this, 'raw_house_4', 'house_4_clean');
       makeBackgroundTransparent(this, 'raw_fountain', 'fountain_clean');
       makeBackgroundTransparent(this, 'raw_tree', 'tree_clean');
 
@@ -935,16 +941,35 @@
           fountain.refreshBody();
 
           const vLevel = (villageData[myPlayer.zone] && villageData[myPlayer.zone].level) || 1;
-          const placeHouse = (x, y) => {
-            const h = this.obstacles.create(x, y, 'house_clean');
-            h.setDisplaySize(190, 170).setDepth(y);
-            h.setBodySize(140, 80).setOffset(25, 70);
+          const clanHouses = {
+            'Waldkäuze': 'house_1_clean',
+            'Schneeeulen': 'house_2_clean',
+            'Schleiereulen': 'house_3_clean',
+            'Uhus': 'house_4_clean'
+          };
+
+          const placeHouse = (x, y, texKey) => {
+            const finalKey = this.textures.exists(texKey) ? texKey : 'house_clean';
+            const h = this.obstacles.create(x, y, finalKey);
+            h.setDisplaySize(195, 195).setDepth(y);
+            h.setBodySize(135, 75).setOffset(30, 95);
             h.refreshBody();
           };
-          placeHouse(420, 340);
-          placeHouse(1180, 340);
-          if (vLevel >= 2) placeHouse(420, 820);
-          if (vLevel >= 3) placeHouse(1180, 820);
+
+          if (myPlayer.zone === 'marktplatz') {
+            // Auf dem Marktplatz stehen alle 4 Häuser-Stile rund um den Platz!
+            placeHouse(420, 340, 'house_1_clean');
+            placeHouse(1180, 340, 'house_3_clean');
+            placeHouse(420, 820, 'house_4_clean');
+            placeHouse(1180, 820, 'house_2_clean');
+          } else {
+            // In den Clan-Dörfern wächst das Dorf im passenden Clan-Stil mit dem Level
+            const styleKey = clanHouses[myPlayer.zone] || 'house_1_clean';
+            placeHouse(420, 340, styleKey);
+            placeHouse(1180, 340, styleKey);
+            if (vLevel >= 2) placeHouse(420, 820, styleKey);
+            if (vLevel >= 3) placeHouse(1180, 820, styleKey);
+          }
 
           const treeCoords = [
             [220, 220], [1380, 240], [200, 960], [1360, 950],
