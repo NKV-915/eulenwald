@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>irgendein- &amp; irgendwelche – Stadt &amp; Land</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --mask-bg: #c9daf8;
+      --mask-border: #8ab0eb;
+      --mask-text: #0b488c;
+
+      --fem-bg: #f4cccc;
+      --fem-border: #dfa0a0;
+      --fem-text: #8f1111;
+
+      --neut-bg: #d9ead3;
+      --neut-border: #9fc493;
+      --neut-text: #224d12;
+
+      --plur-bg: #e5e7eb;
+      --plur-border: #b5bac4;
+      --plur-text: #374151;
+
+      --case-header-bg: #d9d9d9;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      margin: 0;
+      padding: 0;
+    }
+
+    .noun-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.1rem 0.55rem;
+      border-radius: 0.45rem;
+      font-weight: 700;
+      border: 1.5px solid transparent;
+      transition: all 0.2s ease;
+      line-height: 1.35;
+    }
+
+    .color-help-on .noun-maskulin {
+      background-color: var(--mask-bg);
+      color: var(--mask-text);
+      border-color: var(--mask-border);
+    }
+
+    .color-help-on .noun-feminin {
+      background-color: var(--fem-bg);
+      color: var(--fem-text);
+      border-color: var(--fem-border);
+    }
+
+    .color-help-on .noun-neutral {
+      background-color: var(--neut-bg);
+      color: var(--neut-text);
+      border-color: var(--neut-border);
+    }
+
+    .color-help-on .noun-plural {
+      background-color: var(--plur-bg);
+      color: var(--plur-text);
+      border-color: var(--plur-border);
+    }
+
+    .color-help-off .noun-badge {
+      background-color: transparent;
+      color: inherit;
+      border-color: transparent;
+      padding: 0;
+      font-weight: 600;
+    }
+
+    .grammar-matrix {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+      border: 2px solid #1e293b;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .grammar-matrix th,
+    .grammar-matrix td {
+      border-right: 1px solid #475569;
+      border-bottom: 1px solid #475569;
+      padding: 0.55rem 0.45rem;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    .grammar-matrix tr:last-child th,
+    .grammar-matrix tr:last-child td {
+      border-bottom: none;
+    }
+
+    .grammar-matrix th:last-child,
+    .grammar-matrix td:last-child {
+      border-right: none;
+    }
+
+    .th-maskulin { background-color: var(--mask-bg); color: #0f172a; font-weight: 700; width: 21%; }
+    .th-feminin  { background-color: var(--fem-bg);  color: #0f172a; font-weight: 700; width: 21%; }
+    .th-neutral  { background-color: var(--neut-bg); color: #0f172a; font-weight: 700; width: 21%; }
+    .th-plural   { background-color: #f3f4f6;        color: #0f172a; font-weight: 700; width: 21%; }
+    .th-case     { background-color: var(--case-header-bg); color: #0f172a; font-weight: 700; text-align: left !important; padding-left: 0.85rem !important; width: 16%; }
+
+    .matrix-cell-btn {
+      width: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      border-radius: 0.4rem;
+      transition: all 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+      padding: 0.35rem 0.25rem;
+    }
+
+    .matrix-cell-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.1);
+    }
+
+    .cell-col-maskulin:hover:not(:disabled) { background-color: #e4edfc; color: var(--mask-text); }
+    .cell-col-feminin:hover:not(:disabled)  { background-color: #fae3e3; color: var(--fem-text); }
+    .cell-col-neutral:hover:not(:disabled)  { background-color: #eaf5e6; color: var(--neut-text); }
+    .cell-col-plural:hover:not(:disabled)   { background-color: #eef0f3; color: var(--plur-text); }
+
+    .cell-selected-pending {
+      background-color: #1e293b !important;
+      color: #ffffff !important;
+      font-weight: 700;
+      box-shadow: 0 0 0 2px #cbd5e1;
+    }
+
+    .blank-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 7.8rem;
+      padding: 0.1rem 0.65rem;
+      margin: 0 0.15rem;
+      border-radius: 0.5rem;
+      border: 2px dashed #64748b;
+      background-color: #ffffff;
+      color: #475569;
+      font-weight: 700;
+      transition: all 0.2s ease;
+    }
+
+    .blank-slot.filled-pending {
+      border-style: solid;
+      border-color: #334155;
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-feedback {
+      animation: fadeSlide 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="color-help-on py-2 px-2 sm:py-4 sm:px-4">
+
+  <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+
+    <header class="bg-slate-900 text-white px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
+          irgendein- &amp; irgendwelche <span class="text-slate-400 font-normal">– Stadt &amp; Land</span>
+        </h1>
+        <span id="progressBadge" class="shrink-0 text-xs font-bold bg-slate-800 text-sky-300 border border-slate-700 px-2.5 py-0.5 rounded-full">
+          1 / 20
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="colorHelpBtn"
+          type="button"
+          onclick="toggleColorHelp()"
+          aria-pressed="true"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition inline-flex items-center gap-1.5"
+        >
+          <span id="colorHelpDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Farbhilfe: An</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="shuffleQuestions()"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition inline-flex items-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+          </svg>
+          <span>Mischen</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="w-full h-1.5 bg-slate-100">
+      <div id="progressBar" class="h-full bg-sky-500 transition-all duration-300" style="width: 5%;"></div>
+    </div>
+
+    <main id="exerciseArea" class="p-4 sm:p-5 space-y-4">
+
+      <section class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5">
+        <p id="sentenceContainer" class="text-lg sm:text-xl font-medium text-slate-900 leading-relaxed"></p>
+
+        <div id="pendingHint" class="hidden mt-3 px-3 py-1.5 rounded-lg bg-slate-200/70 text-slate-700 text-xs font-medium animate-feedback">
+          Auswahl übernommen – weiter zum nächsten Satz …
+        </div>
+      </section>
+
+      <section class="space-y-1.5">
+        <div class="overflow-x-auto">
+          <table class="grammar-matrix" aria-label="Auswahltabelle für irgendein- und irgendwelche">
+            <thead>
+              <tr>
+                <th class="bg-white"></th>
+                <th class="th-maskulin">maskulin</th>
+                <th class="th-feminin">feminin</th>
+                <th class="th-neutral">neutral</th>
+                <th class="th-plural">Plural</th>
+              </tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="flex items-center justify-between pt-1">
+        <button
+          id="prevBtn"
+          type="button"
+          onclick="prevQuestion()"
+          class="px-4 py-2 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none transition"
+        >
+          ← Zurück
+        </button>
+
+        <span id="solvedCountLabel" class="text-xs font-semibold text-slate-500">
+          Beantwortet: 0 / 20
+        </span>
+
+        <button
+          id="nextBtn"
+          type="button"
+          onclick="nextQuestion()"
+          class="px-5 py-2 rounded-xl font-bold text-sm bg-slate-900 text-white hover:bg-slate-800 shadow-xs transition"
+        >
+          Überspringen / Weiter →
+        </button>
+      </div>
+    </main>
+
+    <section id="summaryArea" class="hidden p-4 sm:p-6 space-y-5">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 text-center space-y-2.5">
+        <div id="summaryScoreBadge" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-sm font-extrabold bg-slate-900 text-white">
+          0 / 20 richtig
+        </div>
+        <h2 id="summaryHeadline" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+          Auswertung &amp; Lösungen
+        </h2>
+        <p id="summaryFeedbackText" class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed"></p>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onclick="restartSameOrder()"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-800 border border-slate-300 hover:bg-slate-100 transition"
+          >
+            Neu starten
+          </button>
+          <button
+            type="button"
+            onclick="shuffleQuestions()"
+            class="px-5 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white hover:bg-slate-800 transition"
+          >
+            Nochmal üben (gemischt)
+          </button>
+        </div>
+      </div>
+
+      <div id="reviewListContainer" class="space-y-3"></div>
+    </section>
+
+  </div>
+
+  <script>
+    const CASES = ["Nominativ", "Akkusativ", "Dativ"];
+    const GENDERS = ["maskulin", "feminin", "neutral", "plural"];
+
+    const FORMS_MATRIX = {
+      Nominativ: {
+        maskulin: "irgendein",
+        feminin: "irgendeine",
+        neutral: "irgendein",
+        plural: "irgendwelche"
+      },
+      Akkusativ: {
+        maskulin: "irgendeinen",
+        feminin: "irgendeine",
+        neutral: "irgendein",
+        plural: "irgendwelche"
+      },
+      Dativ: {
+        maskulin: "irgendeinem",
+        feminin: "irgendeiner",
+        neutral: "irgendeinem",
+        plural: "irgendwelchen"
+      }
+    };
+
+    const ALL_ITEMS = [
+      {
+        id: 1,
+        before: "Am Abend kommen wir vom Bahnhof mit",
+        noun: "Regionalbus",
+        after: "in unser Dorf.",
+        kasus: "Dativ",
+        genus: "maskulin",
+        answer: "irgendeinem",
+        explanation: "Nach der Präposition <strong>mit</strong> steht immer der <strong>Dativ</strong> (<em>der Regionalbus → mit irgendeinem Regionalbus</em>)."
+      },
+      {
+        id: 2,
+        before: "Für den Nachmittag auf der Almhütte suche ich",
+        noun: "Brettspiel",
+        after: "im Schrank.",
+        kasus: "Akkusativ",
+        genus: "neutral",
+        answer: "irgendein",
+        explanation: "Das Verb <strong>suchen</strong> verlangt ein direktes Objekt im <strong>Akkusativ</strong> (<em>das Brettspiel → irgendein Brettspiel</em>)."
+      },
+      {
+        id: 3,
+        before: "Hörst du das? Draußen auf dem Feld fährt schon um sechs Uhr",
+        noun: "Traktor",
+        after: "vorbei!",
+        kasus: "Nominativ",
+        genus: "maskulin",
+        answer: "irgendein",
+        explanation: "<em>Der Traktor</em> ist das <strong>Subjekt</strong> des Satzes (Wer oder was fährt vorbei?) → <strong>Nominativ</strong> (<em>irgendein Traktor</em>)."
+      },
+      {
+        id: 4,
+        before: "Im Stadtzentrum wohnt man leider oft neben",
+        noun: "Baustelle",
+        after: ".",
+        kasus: "Dativ",
+        genus: "feminin",
+        answer: "irgendeiner",
+        explanation: "Auf die Frage <strong>Wo?</strong> (<em>wohnen neben</em> = Position) folgt der <strong>Dativ</strong> (<em>die Baustelle → neben irgendeiner Baustelle</em>)."
+      },
+      {
+        id: 5,
+        before: "Nach der langen Wanderung durch den Wald brauche ich jetzt",
+        noun: "Kaffee",
+        after: "!",
+        kasus: "Akkusativ",
+        genus: "maskulin",
+        answer: "irgendeinen",
+        explanation: "Das Verb <strong>brauchen</strong> steht mit dem <strong>Akkusativ</strong> (<em>der Kaffee → irgendeinen Kaffee</em>)."
+      },
+      {
+        id: 6,
+        before: "Im Nachbarort hat am Sonntagvormittag sicher",
+        noun: "Bäckerei",
+        after: "geöffnet.",
+        kasus: "Nominativ",
+        genus: "feminin",
+        answer: "irgendeine",
+        explanation: "<em>Die Bäckerei</em> ist das <strong>Subjekt</strong> (Wer oder was hat geöffnet?) → <strong>Nominativ</strong> (<em>irgendeine Bäckerei</em>)."
+      },
+      {
+        id: 7,
+        before: "Wir übernachten dieses Wochenende spontan in",
+        noun: "Gasthaus",
+        after: "am See.",
+        kasus: "Dativ",
+        genus: "neutral",
+        answer: "irgendeinem",
+        explanation: "<em>Übernachten in</em> beantwortet die Frage <strong>Wo?</strong> → <strong>Dativ</strong> (<em>das Gasthaus → in irgendeinem Gasthaus</em>)."
+      },
+      {
+        id: 8,
+        before: "Ganz ohne",
+        noun: "Straßenbahn",
+        after: "in der Nähe möchte ich am Stadtrand nicht wohnen.",
+        kasus: "Akkusativ",
+        genus: "feminin",
+        answer: "irgendeine",
+        explanation: "Nach der Präposition <strong>ohne</strong> steht immer der <strong>Akkusativ</strong> (<em>die Straßenbahn → ohne irgendeine Straßenbahn</em>)."
+      },
+      {
+        id: 9,
+        before: "Schau mal auf den Hügel! Das alte Gebäude dort muss",
+        noun: "Schloss",
+        after: "sein.",
+        kasus: "Nominativ",
+        genus: "neutral",
+        answer: "irgendein",
+        explanation: "Nach dem Verb <strong>sein</strong> steht der <strong>Nominativ</strong> (<em>das Schloss → irgendein Schloss</em>)."
+      },
+      {
+        id: 10,
+        before: "Auf unserem Dorffest spielen am Samstagabend immer",
+        noun: "Musikgruppen",
+        after: "aus der Region.",
+        kasus: "Nominativ",
+        genus: "plural",
+        answer: "irgendwelche",
+        explanation: "<em>Die Musikgruppen</em> sind das <strong>Subjekt im Plural</strong> → <strong>Nominativ Plural</strong> (<em>irgendwelche Musikgruppen</em>)."
+      },
+      {
+        id: 11,
+        before: "Wenn du zum Markt fährst, nimm bitte",
+        noun: "Äpfel",
+        after: "für den Kuchen mit!",
+        kasus: "Akkusativ",
+        genus: "plural",
+        answer: "irgendwelche",
+        explanation: "Das Verb <strong>mitnehmen</strong> verlangt den <strong>Akkusativ</strong> (<em>die Äpfel → irgendwelche Äpfel</em>)."
+      },
+      {
+        id: 12,
+        before: "Auf dem Land grüßt man sich freundlich, wenn man auf dem Waldweg",
+        noun: "anderen Menschen",
+        after: "trifft.",
+        kasus: "Akkusativ",
+        genus: "plural",
+        answer: "irgendwelche",
+        explanation: "Das Verb <strong>treffen</strong> verlangt den <strong>Akkusativ</strong> (<em>irgendwelche anderen Menschen</em>)."
+      },
+      {
+        id: 13,
+        before: "Es ist noch so warm – setzen wir uns doch einfach in",
+        noun: "Gastgarten",
+        after: "am Hauptplatz!",
+        kasus: "Akkusativ",
+        genus: "maskulin",
+        answer: "irgendeinen",
+        explanation: "<em>Sich setzen in</em> drückt eine Richtung aus (<strong>Wohin?</strong>) → <strong>Akkusativ</strong> (<em>der Gastgarten → in irgendeinen Gastgarten</em>)."
+      },
+      {
+        id: 14,
+        before: "Keine Angst, dieser freundliche Hund gehört sicher",
+        noun: "Bauern",
+        after: "aus dem Dorf.",
+        kasus: "Dativ",
+        genus: "maskulin",
+        answer: "irgendeinem",
+        explanation: "Nach dem Verb <strong>gehören</strong> steht immer der <strong>Dativ</strong> (<em>der Bauer → irgendeinem Bauern</em>)."
+      },
+      {
+        id: 15,
+        before: "Die frischen Tomaten in der Box kommen direkt von",
+        noun: "Gärtnerei",
+        after: "vor der Stadt.",
+        kasus: "Dativ",
+        genus: "feminin",
+        answer: "irgendeiner",
+        explanation: "Nach der Präposition <strong>von</strong> steht immer der <strong>Dativ</strong> (<em>die Gärtnerei → von irgendeiner Gärtnerei</em>)."
+      },
+      {
+        id: 16,
+        before: "Weil im Hof das Licht kaputt war, bin ich fast gegen",
+        noun: "Fahrrad",
+        after: "gelaufen.",
+        kasus: "Akkusativ",
+        genus: "neutral",
+        answer: "irgendein",
+        explanation: "Nach der Präposition <strong>gegen</strong> folgt immer der <strong>Akkusativ</strong> (<em>das Fahrrad → gegen irgendein Fahrrad</em>)."
+      },
+      {
+        id: 17,
+        before: "Im Radio warnen sie jeden Morgen vor langen Staus auf",
+        noun: "Landstraßen",
+        after: "rund um die Stadt.",
+        kasus: "Dativ",
+        genus: "plural",
+        answer: "irgendwelchen",
+        explanation: "Auf die Frage <strong>Wo?</strong> (<em>Staus auf …</em>) steht der <strong>Dativ Plural</strong> (<em>auf irgendwelchen Landstraßen</em>)."
+      },
+      {
+        id: 18,
+        before: "Ein kleiner Innenhof mit Bäumen bleibt in der Großstadt",
+        noun: "schöner Ort zum Entspannen",
+        after: ".",
+        kasus: "Nominativ",
+        genus: "maskulin",
+        answer: "irgendein",
+        explanation: "Nach dem Verb <strong>bleiben</strong> steht wie nach <em>sein</em> und <em>werden</em> der <strong>Nominativ</strong> (<em>der Ort → irgendein Ort</em>)."
+      },
+      {
+        id: 19,
+        before: "Für",
+        noun: "Kleinwohnung",
+        after: "im Zentrum bezahlt man heute viel Geld.",
+        kasus: "Akkusativ",
+        genus: "feminin",
+        answer: "irgendeine",
+        explanation: "Die Präposition <strong>für</strong> verlangt immer den <strong>Akkusativ</strong> (<em>die Kleinwohnung → für irgendeine Kleinwohnung</em>)."
+      },
+      {
+        id: 20,
+        before: "Hörst du die Musik? Der Sound kommt bestimmt aus",
+        noun: "Kulturzentrum",
+        after: "im Nachbarbezirk.",
+        kasus: "Dativ",
+        genus: "neutral",
+        answer: "irgendeinem",
+        explanation: "Nach der Präposition <strong>aus</strong> steht immer der <strong>Dativ</strong> (<em>das Kulturzentrum → aus irgendeinem Kulturzentrum</em>)."
+      }
+    ];
+
+    let items = [...ALL_ITEMS];
+    let currentIndex = 0;
+    let colorHelpActive = true;
+    let autoAdvanceTimer = null;
+    let isTransitioning = false;
+    let userAnswers = {};
+
+    function clearPendingAdvance() {
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+      isTransitioning = false;
+      setMatrixButtonsDisabled(false);
+    }
+
+    function setMatrixButtonsDisabled(disabled) {
+      document.querySelectorAll(".matrix-cell-btn").forEach((btn) => {
+        btn.disabled = disabled;
+      });
+    }
+
+    function initApp() {
+      renderMatrixStructure();
+      renderCurrentQuestion();
+    }
+
+    function renderMatrixStructure() {
+      const tbody = document.getElementById("matrixBody");
+      tbody.innerHTML = "";
+
+      CASES.forEach((kasus) => {
+        const tr = document.createElement("tr");
+
+        const th = document.createElement("th");
+        th.className = "th-case";
+        th.textContent = kasus;
+        tr.appendChild(th);
+
+        GENDERS.forEach((genus) => {
+          const td = document.createElement("td");
+          td.className = "p-1";
+
+          const word = FORMS_MATRIX[kasus][genus];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = `cell-${kasus}-${genus}`;
+          btn.className = `matrix-cell-btn cell-col-${genus} text-slate-800`;
+          btn.textContent = word;
+          btn.onclick = () => handleCellClick(kasus, genus, word);
+
+          td.appendChild(btn);
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function formatSentenceHtml(item, gapContentHtml) {
+      const beforeHtml = item.before ? `${item.before} ` : "";
+      const noSpaceBeforeAfter = /^[.,!?]/.test(item.after);
+      const afterHtml = noSpaceBeforeAfter ? item.after : ` ${item.after}`;
+      return `${beforeHtml}${gapContentHtml} <span class="noun-badge noun-${item.genus}">${item.noun}</span>${afterHtml}`;
+    }
+
+    function renderCurrentQuestion() {
+      document.getElementById("summaryArea").classList.add("hidden");
+      document.getElementById("exerciseArea").classList.remove("hidden");
+      setMatrixButtonsDisabled(isTransitioning);
+
+      const item = items[currentIndex];
+      const total = items.length;
+
+      document.getElementById("progressBadge").textContent = `${currentIndex + 1} / ${total}`;
+      document.getElementById("progressBar").style.width = `${Math.round(((currentIndex + 1) / total) * 100)}%`;
+
+      const answeredCount = Object.keys(userAnswers).length;
+      document.getElementById("solvedCountLabel").textContent = `Beantwortet: ${answeredCount} / ${total}`;
+
+      const saved = userAnswers[item.id];
+      const blankText = saved ? saved.chosenWord : "_______";
+      const blankClass = saved ? "blank-slot filled-pending" : "blank-slot";
+
+      document.getElementById("sentenceContainer").innerHTML = formatSentenceHtml(
+        item,
+        `<span class="${blankClass}">${blankText}</span>`
+      );
+
+      clearMatrixHighlights();
+      const pendingHint = document.getElementById("pendingHint");
+
+      if (saved) {
+        const clickedCell = document.getElementById(`cell-${saved.chosenCase}-${saved.chosenGender}`);
+        if (clickedCell) clickedCell.classList.add("cell-selected-pending");
+        pendingHint.classList.remove("hidden");
+      } else {
+        pendingHint.classList.add("hidden");
+      }
+
+      document.getElementById("prevBtn").disabled = currentIndex === 0;
+      document.getElementById("nextBtn").textContent =
+        currentIndex === total - 1 ? "Auswertung anzeigen →" : "Überspringen / Weiter →";
+    }
+
+    function handleCellClick(chosenCase, chosenGender, chosenWord) {
+      if (isTransitioning) return;
+
+      const item = items[currentIndex];
+      const isExact = chosenCase === item.kasus && chosenGender === item.genus;
+      const isWordMatch = chosenWord === item.answer;
+
+      userAnswers[item.id] = {
+        chosenWord,
+        chosenCase,
+        chosenGender,
+        isExact,
+        isWordMatch
+      };
+
+      renderCurrentQuestion();
+
+      isTransitioning = true;
+      setMatrixButtonsDisabled(true);
+
+      autoAdvanceTimer = setTimeout(() => {
+        autoAdvanceTimer = null;
+        isTransitioning = false;
+        nextQuestion();
+      }, 650);
+    }
+
+    function clearMatrixHighlights() {
+      document.querySelectorAll(".matrix-cell-btn").forEach((btn) => {
+        btn.classList.remove("cell-selected-pending");
+      });
+    }
+
+    function toggleColorHelp() {
+      colorHelpActive = !colorHelpActive;
+      document.body.classList.toggle("color-help-on", colorHelpActive);
+      document.body.classList.toggle("color-help-off", !colorHelpActive);
+
+      const btn = document.getElementById("colorHelpBtn");
+      btn.setAttribute("aria-pressed", String(colorHelpActive));
+
+      if (colorHelpActive) {
+        btn.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition inline-flex items-center gap-1.5";
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Farbhilfe: An</span>`;
+      } else {
+        btn.className = "px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition inline-flex items-center gap-1.5";
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>Farbhilfe: Aus</span>`;
+      }
+    }
+
+    function shuffleQuestions() {
+      clearPendingAdvance();
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      userAnswers = {};
+      currentIndex = 0;
+      renderCurrentQuestion();
+    }
+
+    function restartSameOrder() {
+      clearPendingAdvance();
+      userAnswers = {};
+      currentIndex = 0;
+      renderCurrentQuestion();
+    }
+
+    function prevQuestion() {
+      clearPendingAdvance();
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderCurrentQuestion();
+      }
+    }
+
+    function nextQuestion() {
+      clearPendingAdvance();
+      if (currentIndex < items.length - 1) {
+        currentIndex++;
+        renderCurrentQuestion();
+      } else {
+        showSummaryScreen();
+      }
+    }
+
+    function formatGenusLabel(genus) {
+      return genus === "plural" ? "Plural" : genus;
+    }
+
+    function buildErrorNote(item, saved) {
+      const targetLabel = `${item.kasus} (${formatGenusLabel(item.genus)})`;
+
+      if (!saved) {
+        return `Du hast diesen Satz übersprungen. Gesucht war <strong>${item.answer}</strong> im <strong>${targetLabel}</strong>.`;
+      }
+
+      const chosenLabel = `${saved.chosenCase} (${formatGenusLabel(saved.chosenGender)})`;
+
+      if (saved.isWordMatch && !saved.isExact) {
+        return `Die Wortform „${saved.chosenWord}“ ist zwar identisch geschrieben, aber du hast das Feld <strong>${chosenLabel}</strong> geklickt statt <strong>${targetLabel}</strong>.`;
+      }
+
+      if (saved.chosenCase !== item.kasus && saved.chosenGender !== item.genus) {
+        return `Du hast „${saved.chosenWord}“ (${chosenLabel}) gewählt – hier passen sowohl Kasus als auch Genus nicht zu <strong>${targetLabel}</strong>.`;
+      }
+
+      if (saved.chosenCase !== item.kasus) {
+        return `Das Genus (${formatGenusLabel(item.genus)}) stimmt, aber beim Kasus hast du <strong>${saved.chosenCase}</strong> statt <strong>${item.kasus}</strong> gewählt.`;
+      }
+
+      return `Der Kasus (${item.kasus}) stimmt, aber bei der Form/Genus hast du „${saved.chosenWord}“ (${formatGenusLabel(saved.chosenGender)}) statt „${item.answer}“ (${formatGenusLabel(item.genus)}) gewählt.`;
+    }
+
+    function showSummaryScreen() {
+      clearPendingAdvance();
+      document.getElementById("exerciseArea").classList.add("hidden");
+      const summary = document.getElementById("summaryArea");
+      summary.classList.remove("hidden");
+
+      const total = items.length;
+      document.getElementById("progressBadge").textContent = `${total} / ${total}`;
+      document.getElementById("progressBar").style.width = "100%";
+
+      const exactCount = items.filter((item) => userAnswers[item.id]?.isExact).length;
+      const wordMatchOnlyCount = items.filter(
+        (item) => userAnswers[item.id] && !userAnswers[item.id].isExact && userAnswers[item.id].isWordMatch
+      ).length;
+
+      document.getElementById("summaryScoreBadge").textContent = `${exactCount} / ${total} exakt richtig`;
+
+      // Ergebnis direkt an das Eulenwald-Hauptspiel senden!
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: 'DAF_EXERCISE_COMPLETED',
+          exerciseId: 'ex_irgendein_stadt_land',
+          correctCount: exactCount,
+          totalCount: total
+        }, '*');
+      }
+
+      let headline = "";
+      let feedback = "";
+      const ratio = exactCount / total;
+
+      if (ratio >= 0.85) {
+        headline = "Starke Leistung – fast alles sitzt!";
+        feedback = `Du hast <strong>${exactCount} von ${total}</strong> Sätzen exakt im richtigen Kasus- und Genus-Feld gelöst. Du erkennst Verben, Präpositionen sowie Wo/Wohin-Situationen rund um Stadt und Land schon sehr sicher.`;
+      } else if (ratio >= 0.55) {
+        headline = "Gute Basis – ein paar Feinheiten sind noch drin!";
+        feedback = `Du hast <strong>${exactCount} von ${total}</strong> Sätzen exakt gelöst${wordMatchOnlyCount > 0 ? ` (bei weiteren ${wordMatchOnlyCount} Sätzen stimmte immerhin die Wortform)` : ""}. Schau dir unten besonders die markierten Sätze an: Oft entscheidet ein einzelnes Verb oder eine Präposition über den Kasus.`;
+      } else {
+        headline = "Guter Start – jetzt kommt der Aha-Effekt!";
+        feedback = `Du hast <strong>${exactCount} von ${total}</strong> Sätzen direkt exakt getroffen. Genau dafür ist die Auswertung am Ende da: Geh die Erklärungen unten in Ruhe durch und achte vor allem auf <em>Nominativ</em>, <em>Akkusativ</em> und <em>Dativ</em> nach Verben und Präpositionen.`;
+      }
+
+      document.getElementById("summaryHeadline").textContent = headline;
+      document.getElementById("summaryFeedbackText").innerHTML = feedback;
+
+      const listContainer = document.getElementById("reviewListContainer");
+      listContainer.innerHTML = "";
+
+      items.forEach((item, idx) => {
+        const saved = userAnswers[item.id];
+        const isExact = Boolean(saved && saved.isExact);
+
+        const card = document.createElement("article");
+        card.className = isExact
+          ? "border border-emerald-200 bg-emerald-50/40 rounded-xl p-4 space-y-2"
+          : "border border-rose-200 bg-rose-50/40 rounded-xl p-4 space-y-2";
+
+        const statusBadge = isExact
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ Richtig</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">✗ Nicht ganz</span>`;
+
+        const metaBadge = `<span class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">${item.kasus} · ${formatGenusLabel(item.genus)}</span>`;
+
+        const solvedGapHtml = `<span class="inline-block px-2 py-0.5 rounded font-bold ${
+          isExact ? "bg-emerald-200/80 text-emerald-950" : "bg-amber-200/80 text-amber-950"
+        }">${item.answer}</span>`;
+
+        const userChoiceText = saved
+          ? `„${saved.chosenWord}“ (${saved.chosenCase}, ${formatGenusLabel(saved.chosenGender)})`
+          : "keine Auswahl";
+
+        const detailBlock = isExact
+          ? `<p class="text-xs sm:text-sm text-slate-700 leading-relaxed"><span class="font-semibold text-emerald-900">Deine Wahl:</span> ${userChoiceText}. ${item.explanation}</p>`
+          : `<div class="text-xs sm:text-sm text-slate-700 space-y-1 leading-relaxed">
+               <p><span class="font-semibold text-rose-900">Deine Wahl:</span> ${userChoiceText} · <span class="font-semibold text-emerald-900">Lösung:</span> <strong>${item.answer}</strong> (${item.kasus}, ${formatGenusLabel(item.genus)})</p>
+               <p class="text-slate-800">${buildErrorNote(item, saved)} ${item.explanation}</p>
+             </div>`;
+
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-400">#${idx + 1}</span>
+              ${statusBadge}
+            </div>
+            ${metaBadge}
+          </div>
+          <p class="text-base sm:text-lg font-medium text-slate-900 leading-relaxed">
+            ${formatSentenceHtml(item, solvedGapHtml)}
+          </p>
+          ${detailBlock}
+        `;
+
+        listContainer.appendChild(card);
+      });
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
