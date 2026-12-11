@@ -32,18 +32,23 @@ const sharedCar = {
   driverName: null
 };
 
-// Gemeinsamer Dorf-Ausbau-Status pro Eulen-Clan
+// Gemeinsamer Dorf-Ausbau & Hauspunkte pro Eulen-Clan
 const villageProgress = {
-  'Schneeeulen': { wood: 0, stone: 0, level: 1 },
-  'Waldkäuze': { wood: 0, stone: 0, level: 1 },
-  'Schleiereulen': { wood: 0, stone: 0, level: 1 },
-  'Uhus': { wood: 0, stone: 0, level: 1 }
+  'Schneeeulen': { wood: 0, stone: 0, points: 0, level: 1 },
+  'Waldkäuze': { wood: 0, stone: 0, points: 0, level: 1 },
+  'Schleiereulen': { wood: 0, stone: 0, points: 0, level: 1 },
+  'Uhus': { wood: 0, stone: 0, points: 0, level: 1 }
 };
+
+function recalculateVillageLevel(v) {
+  if (!v) return;
+  v.level = 1 + Math.floor(((v.wood || 0) + (v.stone || 0)) / 5) + Math.floor((v.points || 0) / 15);
+}
 
 // Einfacher Wortfilter für den Unterricht
 const badWords = ['idiot', 'dumm', 'scheiße', 'arsch', 'blödmann'];
 function filterText(text) {
-  let clean = text;
+  let clean = text || '';
   badWords.forEach(word => {
     const regex = new RegExp(word, 'gi');
     clean = clean.replace(regex, '***');
@@ -51,6 +56,7 @@ function filterText(text) {
   return clean;
 }
 
+// Spielstand aus Supabase (oder Fallback) laden
 async function loadOwlData(name, pin) {
   const key = `${name.toLowerCase()}_${pin}`;
   if (supabase) {
@@ -63,17 +69,33 @@ async function loadOwlData(name, pin) {
   return fallbackDB[key] || null;
 }
 
+// Spielstand in Supabase (und Fallback) speichern
 async function saveOwlData(profile) {
   const key = `${profile.name.toLowerCase()}_${profile.pin}`;
-  fallbackDB[key] = profile;
+  const cleanProfile = {
+    name: profile.name,
+    pin: profile.pin,
+    house: profile.house,
+    featherColor: profile.featherColor,
+    scarfColor: profile.scarfColor,
+    hatType: profile.hatType,
+    wood: profile.wood || 0,
+    stone: profile.stone || 0,
+    feathers: profile.feathers || 0,
+    completedQuests: profile.completedQuests || [],
+    exerciseScores: profile.exerciseScores || {},
+    furniture: profile.furniture || []
+  };
+  fallbackDB[key] = cleanProfile;
   if (supabase) {
-    const { error } = await supabase.from('owls').upsert({ owl_key: key, profile: profile });
+    const { error } = await supabase.from('owls').upsert({ owl_key: key, profile: cleanProfile });
     if (error) {
       console.error('Supabase Speicher-Fehler:', error.message);
     }
   }
 }
 
+// Eigene Aufgaben des Lehrers laden
 async function loadCustomQuests() {
   if (supabase) {
     const { data, error } = await supabase.from('custom_quests').select('*');
@@ -85,6 +107,7 @@ async function loadCustomQuests() {
   return fallbackQuests;
 }
 
+// Entfernt eventuelle Doppelgänger mit demselben Namen
 function removeDuplicateByName(name, currentSocketId) {
   Object.keys(activePlayers).forEach(id => {
     if (id !== currentSocketId && activePlayers[id].name.toLowerCase() === name.toLowerCase()) {
@@ -125,20 +148,23 @@ io.on('connection', (socket) => {
       profile = {
         name: cleanName,
         pin: cleanPin,
-        house: data.house,
-        featherColor: data.featherColor,
-        scarfColor: data.scarfColor,
-        hatType: data.hatType,
+        house: data.house || 'Waldkäuze',
+        featherColor: data.featherColor || 'brown',
+        scarfColor: data.scarfColor || 'green',
+        hatType: data.hatType || 'none',
         wood: 2,
         stone: 1,
         feathers: 15,
         completedQuests: [],
+        exerciseScores: {},
         furniture: []
       };
       await saveOwlData(profile);
     }
 
     if (!profile.furniture) profile.furniture = [];
+    if (!profile.completedQuests) profile.completedQuests = [];
+    if (!profile.exerciseScores) profile.exerciseScores = {};
 
     removeDuplicateByName(cleanName, socket.id);
 
@@ -166,6 +192,7 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
+  // Reconnect nach kurzem Verbindungsabbruch
   socket.on('rejoinGame', (playerData) => {
     if (!playerData || !playerData.name) return;
     removeDuplicateByName(playerData.name, socket.id);
@@ -179,12 +206,11 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('newPlayer', activePlayers[socket.id]);
   });
 
-  // Ein- und Aussteigen beim einzigen Marktplatz-Cabrio
+  // 2. Gemeinsames Marktplatz-Cabrio (Ein- und Aussteigen)
   socket.on('toggleSharedCar', (callback) => {
     const p = activePlayers[socket.id];
     if (!p) return;
 
-    // Einsteigen, falls das Auto frei ist
     if (!sharedCar.driverId) {
       if (p.zone !== sharedCar.zone) return;
       const dist = Math.hypot(p.x - sharedCar.x, p.y - sharedCar.y);
@@ -212,7 +238,6 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Aussteigen, falls man selbst der aktuelle Fahrer ist
     if (sharedCar.driverId === socket.id) {
       sharedCar.driverId = null;
       sharedCar.driverName = null;
@@ -237,12 +262,11 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 2. Bewegung, Blickrichtung & Auto-Status synchronisieren
+  // 3. Bewegung, Blickrichtung & Auto-Status synchronisieren
   socket.on('playerMovement', (pos) => {
     const p = activePlayers[socket.id];
     if (!p) return;
 
-    // Falls der Fahrer den Marktplatz verlässt, Auto dort abstellen
     if (sharedCar.driverId === socket.id && pos.zone !== 'marktplatz') {
       sharedCar.driverId = null;
       sharedCar.driverName = null;
@@ -273,7 +297,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  // 3. Tibia-Chat
+  // 4. Tibia-Chat (Sprechblase + Chat-Log)
   socket.on('chatMessage', (msg) => {
     const p = activePlayers[socket.id];
     if (!p || p.muted) return;
@@ -293,22 +317,76 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 4. DaF-Quest abgeschlossen
+  // 5. Kurze Multiple-Choice-NPC-Quest abgeschlossen
   socket.on('completeQuest', async (questData) => {
     const p = activePlayers[socket.id];
     if (!p) return;
-    if (!p.completedQuests.includes(questData.questId)) {
-      p.completedQuests.push(questData.questId);
-    }
-    p.wood += questData.rewardWood || 0;
-    p.stone += questData.rewardStone || 0;
-    p.feathers += questData.rewardFeathers || 0;
 
-    await saveOwlData(p);
-    socket.emit('updateInventory', p);
+    const isFirstTime = !p.completedQuests.includes(questData.questId);
+    if (isFirstTime) {
+      p.completedQuests.push(questData.questId);
+      p.wood += questData.rewardWood || 0;
+      p.stone += questData.rewardStone || 0;
+      p.feathers += questData.rewardFeathers || 0;
+
+      const v = villageProgress[p.house];
+      if (v) {
+        v.points = (v.points || 0) + 2;
+        recalculateVillageLevel(v);
+        io.emit('villageUpdated', villageProgress);
+      }
+
+      await saveOwlData(p);
+      socket.emit('updateInventory', p);
+    }
   });
 
-  // 5. Ressourcen für das gemeinsame Clan-Dorf spenden
+  // 6. Große HTML-Übung (iFrame) abgeschlossen -> Punkte fürs Haus/Dorf!
+  socket.on('completeExercise', async (data, callback) => {
+    const p = activePlayers[socket.id];
+    if (!p) return;
+
+    const exId = String(data.exerciseId || 'default_exercise');
+    const totalCount = Math.max(1, parseInt(data.totalCount, 10) || 20);
+    const score = Math.max(0, Math.min(totalCount, parseInt(data.correctCount, 10) || 0));
+
+    if (!p.exerciseScores) p.exerciseScores = {};
+    const previousBest = p.exerciseScores[exId] || 0;
+    const gainedPoints = Math.max(0, score - previousBest);
+
+    if (gainedPoints > 0) {
+      p.exerciseScores[exId] = score;
+      p.feathers += gainedPoints * 2;
+      p.wood += Math.floor(gainedPoints / 4);
+      p.stone += Math.floor(gainedPoints / 5);
+
+      const v = villageProgress[p.house];
+      if (v) {
+        v.points = (v.points || 0) + gainedPoints;
+        recalculateVillageLevel(v);
+      }
+
+      await saveOwlData(p);
+      socket.emit('updateInventory', p);
+      io.emit('villageUpdated', villageProgress);
+
+      io.emit('playerChatted', {
+        id: 'system',
+        name: '🏆 Dorf-Chronik',
+        message: `${p.name} hat +${gainedPoints} Punkte für die ${p.house} geholt! (${score}/${totalCount} richtig)`
+      });
+    }
+
+    if (callback) {
+      callback({
+        gainedPoints,
+        bestScore: p.exerciseScores[exId] || previousBest,
+        housePoints: villageProgress[p.house] ? villageProgress[p.house].points : 0
+      });
+    }
+  });
+
+  // 7. Ressourcen für das gemeinsame Clan-Dorf spenden
   socket.on('contributeVillage', async (data) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -318,18 +396,22 @@ io.on('connection', (socket) => {
     if (data.type === 'wood' && p.wood > 0) {
       p.wood -= 1;
       v.wood += 1;
+      v.points = (v.points || 0) + 1;
     } else if (data.type === 'stone' && p.stone > 0) {
       p.stone -= 1;
       v.stone += 1;
+      v.points = (v.points || 0) + 1;
+    } else {
+      return;
     }
-    v.level = 1 + Math.floor((v.wood + v.stone) / 5);
 
+    recalculateVillageLevel(v);
     await saveOwlData(p);
     socket.emit('updateInventory', p);
     io.emit('villageUpdated', villageProgress);
   });
 
-  // 6. Möbel fürs eigene Baumhaus kaufen
+  // 8. Möbel fürs eigene Baumhaus kaufen
   socket.on('buyFurniture', async (item) => {
     const p = activePlayers[socket.id];
     if (!p || p.feathers < item.cost) return;
@@ -346,7 +428,7 @@ io.on('connection', (socket) => {
     socket.emit('updateInventory', p);
   });
 
-  // 7. Eulen-Postsystem
+  // 9. Eulen-Postsystem
   socket.on('sendLetter', async (data, callback) => {
     const p = activePlayers[socket.id];
     if (!p) return;
@@ -363,7 +445,7 @@ io.on('connection', (socket) => {
     } else {
       fallbackLetters.push({ ...letter, created_at: new Date().toISOString() });
     }
-    callback({ success: true });
+    if (callback) callback({ success: true });
   });
 
   socket.on('getMyLetters', async (callback) => {
@@ -383,7 +465,7 @@ io.on('connection', (socket) => {
     callback(mine.reverse());
   });
 
-  // 8. Lehrer-Steuerpult
+  // 10. Lehrer-Steuerpult
   socket.on('teacherLogin', async (pin, callback) => {
     if (pin !== TEACHER_PIN) {
       return callback({ success: false });
@@ -393,7 +475,8 @@ io.on('connection', (socket) => {
       success: true,
       chatHistory,
       activePlayers: Object.values(activePlayers),
-      customQuests: quests
+      customQuests: quests,
+      villageProgress
     });
   });
 
@@ -425,7 +508,7 @@ io.on('connection', (socket) => {
 
     const allQuests = await loadCustomQuests();
     io.emit('questsUpdated', allQuests);
-    callback({ success: true, customQuests: allQuests });
+    if (callback) callback({ success: true, customQuests: allQuests });
   });
 
   socket.on('teacherToggleMute', (data) => {
