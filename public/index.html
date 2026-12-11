@@ -47,7 +47,7 @@
 
     #top-bar {
       position: absolute; top: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: space-between; pointer-events: none; z-index: 20;
+      display: flex; justify-content: space-between; pointer-events: none; z-index: 20; gap: 8px;
     }
     .hud-panel {
       background: linear-gradient(180deg, #4a3222 0%, #2c1e16 100%);
@@ -174,7 +174,10 @@
   <div id="game-wrapper">
     <div id="top-bar">
       <div class="hud-panel">
-        🦉 <span id="hud-name">-</span> | <span id="hud-house" style="color:#f1c40f;">-</span> | Dorf-Stufe: <span id="hud-vlevel">1</span>
+        🦉 <span id="hud-name">-</span> |
+        <span id="hud-house" style="color:#f1c40f;">-</span> |
+        🏆 Punkte: <span id="hud-vpoints">0</span> |
+        Stufe: <span id="hud-vlevel">1</span>
       </div>
       <div class="hud-panel travel-btns">
         Reisen:
@@ -190,7 +193,7 @@
     <!-- TIBIA CHAT -->
     <div id="chat-box">
       <div id="chat-log">
-        <div><strong>System:</strong> Steuere mit WASD/Pfeilen. Drücke <strong>LEERTASTE</strong> beim Cabrio auf dem Marktplatz zum Ein-/Aussteigen!</div>
+        <div><strong>System:</strong> Steuere mit WASD/Pfeilen. Drücke <strong>LEERTASTE</strong> beim Cabrio zum Fahren oder klicke auf <strong>📜 Grammatik-Meister Uhu</strong> für Dorfpunkte!</div>
       </div>
       <input type="text" id="chat-input" placeholder="Schreibe auf Deutsch (Enter zum Senden)..." maxlength="90">
     </div>
@@ -200,7 +203,7 @@
       <div class="inv-slot">🪵 <strong id="inv-wood">0</strong></div>
       <div class="inv-slot">🪨 <strong id="inv-stone">0</strong></div>
       <div class="inv-slot">🪶 <strong id="inv-feathers">0</strong></div>
-      <button class="ui-btn" onclick="donateToVillage()" title="Spende 1 Holz für dein Clan-Dorf">+1 Dorf</button>
+      <button class="ui-btn" onclick="donateToVillage()" title="Spende 1 Holz oder Stein für dein Clan-Dorf">+1 Dorf</button>
       <button class="ui-btn shop-btn" onclick="openShop()">🛋️ Möbel</button>
       <button class="ui-btn mail-btn" onclick="openMail()">✉️ Post</button>
       <button class="ui-btn teacher-btn" onclick="openTeacher()">🎓 Lehrer</button>
@@ -252,6 +255,9 @@
         <button class="action-btn" onclick="verifyTeacher()">Anmelden</button>
       </div>
       <div id="teacher-panel-view" style="display:none;">
+        <h3 style="margin-bottom:6px;">Hauspunkte-Stand</h3>
+        <div id="teacher-houses-list" style="font-size:12px; background:#fffdf5; padding:8px; border-radius:6px; margin-bottom:10px;"></div>
+
         <h3 style="margin-bottom:6px;">Neue DaF-Quest erstellen</h3>
         <div class="row">
           <div class="field"><label>NPC-Name:</label><input type="text" id="tq-npc" value="Professor Uhu"></div>
@@ -289,6 +295,16 @@
         <div id="teacher-chat-list" style="max-height:120px; overflow-y:auto; background:#fff; padding:6px; font-size:11px;"></div>
       </div>
       <button onclick="closeModals()" style="margin-top:10px; padding:6px 12px; cursor:pointer;">Schließen</button>
+    </div>
+
+    <!-- 5. INTERAKTIVES ÜBUNGS-MODAL (IFRAME FÜR GROSSE DAF-AUFGABEN) -->
+    <div id="exercise-modal" class="modal-box" style="width: 880px; max-width: 96%; height: 615px; max-height: 94%; padding: 12px; overflow: hidden; flex-direction: column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+        <strong id="exercise-modal-title" style="font-size:14px; color:#5c3a21;">🦉 Grammatik-Aufgabe</strong>
+        <span id="exercise-reward-banner" style="font-size:12px; font-weight:bold; color:#27ae60;">Jede richtige Antwort = +1 Punkt für dein Dorf!</span>
+        <button onclick="closeExerciseModal()" style="background:#c0392b; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-weight:bold;">✖ Schließen</button>
+      </div>
+      <iframe id="exercise-iframe" src="" style="flex:1; width:100%; border:3px solid #8b5a2b; border-radius:8px; background:#f8fafc;"></iframe>
     </div>
   </div>
 
@@ -370,13 +386,20 @@
       }
     });
 
+    function isModalOrInputActive() {
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'iframe') return true;
+      const exModal = document.getElementById('exercise-modal');
+      if (exModal && exModal.style.display === 'flex') return true;
+      return false;
+    }
+
     function syncKeyboardFocus() {
       if (!currentScene || !currentScene.input || !currentScene.input.keyboard) return;
       currentScene.input.keyboard.disableGlobalCapture();
-      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-      const isTyping = (tag === 'input' || tag === 'textarea' || tag === 'select');
-      currentScene.input.keyboard.enabled = !isTyping;
-      if (isTyping) {
+      const blocked = isModalOrInputActive();
+      currentScene.input.keyboard.enabled = !blocked;
+      if (blocked) {
         currentScene.input.keyboard.resetKeys();
         if (currentScene.myOwl && currentScene.myOwl.body) {
           currentScene.myOwl.body.setVelocity(0, 0);
@@ -429,6 +452,18 @@
     ];
     let allQuests = [...BASE_QUESTS];
 
+    // Große interaktive HTML-Übungen (beliebig erweiterbar!)
+    const EXERCISE_NPCS = [
+      {
+        id: 'ex_irgendein_stadt_land',
+        npcName: 'Grammatik-Meister Uhu (Stadt & Land)',
+        zone: 'marktplatz',
+        x: 660,
+        y: 740,
+        url: 'exercises/irgendein.html'
+      }
+    ];
+
     function switchMode(newMode) {
       isNewMode = newMode;
       document.getElementById('tab-new').classList.toggle('active', newMode);
@@ -461,7 +496,7 @@
         myPlayer.y = 660;
         myPlayer.dir = 0;
         myPlayer.inCar = false;
-        villageData = res.villageProgress;
+        villageData = res.villageProgress || {};
         if (res.sharedCar) sharedCarState = { ...res.sharedCar };
         if (res.customQuests) allQuests = [...BASE_QUESTS, ...res.customQuests];
         document.getElementById('login-modal').style.display = 'none';
@@ -479,22 +514,58 @@
       document.getElementById('inv-stone').innerText = myPlayer.stone;
       document.getElementById('inv-feathers').innerText = myPlayer.feathers;
       if (villageData[myPlayer.house]) {
-        document.getElementById('hud-vlevel').innerText = villageData[myPlayer.house].level;
+        document.getElementById('hud-vlevel').innerText = villageData[myPlayer.house].level || 1;
+        document.getElementById('hud-vpoints').innerText = villageData[myPlayer.house].points || 0;
       }
     }
 
     function closeModals() {
+      document.getElementById('exercise-iframe').src = '';
       document.querySelectorAll('.modal-box').forEach(m => m.style.display = 'none');
       if (document.activeElement) document.activeElement.blur();
       syncKeyboardFocus();
     }
 
+    function closeExerciseModal() {
+      closeModals();
+    }
+
+    function openExercise(exNpc) {
+      closeModals();
+      const modal = document.getElementById('exercise-modal');
+      document.getElementById('exercise-modal-title').innerText = '🦉 ' + exNpc.npcName;
+      const banner = document.getElementById('exercise-reward-banner');
+      banner.style.color = '#27ae60';
+      banner.innerText = `Jede richtige Antwort bringt Punkte für ${myPlayer.house}!`;
+      document.getElementById('exercise-iframe').src = exNpc.url;
+      modal.style.display = 'flex';
+      syncKeyboardFocus();
+    }
+
+    // Empfängt das Ergebnis aus dem iFrame nach Abschluss der Übung
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.type !== 'DAF_EXERCISE_COMPLETED') return;
+      socket.emit('completeExercise', event.data, (res) => {
+        if (!res) return;
+        const banner = document.getElementById('exercise-reward-banner');
+        if (res.gainedPoints > 0) {
+          banner.style.color = '#27ae60';
+          banner.innerText = `🎉 +${res.gainedPoints} neue Dorf-Punkte & +${res.gainedPoints * 2} Goldfedern für dich!`;
+        } else {
+          banner.style.color = '#d35400';
+          banner.innerText = `Dein Rekord liegt bei ${res.bestScore}/20. Verbessere ihn für weitere Punkte!`;
+        }
+      });
+    });
+
     function donateToVillage() {
-      if (myPlayer.wood <= 0) {
-        alert('Du hast kein Holz mehr! Löse zuerst eine Aufgabe bei einer NPC-Eule.');
-        return;
+      if (myPlayer.wood > 0) {
+        socket.emit('contributeVillage', { type: 'wood' });
+      } else if (myPlayer.stone > 0) {
+        socket.emit('contributeVillage', { type: 'stone' });
+      } else {
+        alert('Du hast weder Holz noch Stein! Löse zuerst eine Aufgabe bei einer NPC-Eule.');
       }
-      socket.emit('contributeVillage', { type: 'wood' });
     }
 
     function changeZone(newZone) {
@@ -527,7 +598,7 @@
           if (opt.correct) {
             document.getElementById('quest-feedback').style.color = '#27ae60';
             document.getElementById('quest-feedback').innerText =
-              `Richtig! +${quest.rewardWood} Holz, +${quest.rewardStone} Stein, +${quest.rewardFeathers} Goldfedern!`;
+              `Richtig! Belohnung beim ersten Lösen: +${quest.rewardWood} Holz, +${quest.rewardStone} Stein, +${quest.rewardFeathers} Goldfedern & +2 Hauspunkte!`;
             socket.emit('completeQuest', {
               questId: quest.id,
               rewardWood: quest.rewardWood,
@@ -591,6 +662,12 @@
         verifiedTeacherPin = pin;
         document.getElementById('teacher-login-view').style.display = 'none';
         document.getElementById('teacher-panel-view').style.display = 'block';
+
+        const vp = res.villageProgress || villageData;
+        document.getElementById('teacher-houses-list').innerHTML = Object.entries(vp).map(([hName, hVal]) =>
+          `<div>🏰 <strong>${hName}:</strong> ${hVal.points || 0} Punkte | Stufe ${hVal.level || 1} (🪵 ${hVal.wood} / 🪨 ${hVal.stone})</div>`
+        ).join('');
+
         document.getElementById('teacher-players-list').innerHTML = res.activePlayers.map(p =>
           `<div>🦉 ${p.name} (${p.house}) <button onclick="muteStudent('${p.id}')">Stumm an/aus</button></div>`
         ).join('') || 'Niemand online';
@@ -615,6 +692,9 @@
       }, () => { alert('Quest gespeichert!'); document.getElementById('tq-story').value = ''; });
     }
 
+    // ============================================================================
+    // TRANSPARENZ-FILTER & 4-RICHTUNGS-SPRITESHEETS
+    // ============================================================================
     function makeBackgroundTransparent(scene, sourceKey, targetKey) {
       if (!scene.textures.exists(sourceKey)) return false;
       const srcImg = scene.textures.get(sourceKey).getSourceImage();
@@ -775,6 +855,9 @@
       return key;
     }
 
+    // ============================================================================
+    // PHASER 3 ENGINE (MIT AUTOMATISCHER TILED-UNTERSTÜTZUNG & FALLBACK)
+    // ============================================================================
     function startPhaser() {
       const config = {
         type: Phaser.AUTO,
@@ -792,6 +875,9 @@
     }
 
     function preloadScene() {
+      // Optionale Dateien dürfen fehlen, ohne dass Phaser abbricht
+      this.load.on('loaderror', () => {});
+
       this.load.image('raw_owl_sheet', 'assets/owl_sheet.png');
       this.load.image('raw_house_1', 'assets/house_1.png');
       this.load.image('raw_house_2', 'assets/house_2.png');
@@ -800,6 +886,15 @@
       this.load.image('raw_fountain', 'assets/fountain.png');
       this.load.image('raw_tree', 'assets/tree.png');
       this.load.image('raw_car_sheet', 'assets/car_sheet.png');
+
+      // Optionale Tiled-Karte + Tiny Wonder Tilesets
+      this.load.tilemapTiledJSON('map_marktplatz', 'assets/marktplatz.json');
+      this.load.image('ts_summer', 'assets/tilesets/summer.png');
+      this.load.image('ts_spring', 'assets/tilesets/spring.png');
+      this.load.image('ts_autumn', 'assets/tilesets/autumn.png');
+      this.load.image('ts_winter', 'assets/tilesets/winter.png');
+      this.load.image('ts_bridges', 'assets/tilesets/bridges.png');
+      this.load.image('ts_inside', 'assets/tilesets/inside.png');
     }
 
     function createScene() {
@@ -822,11 +917,13 @@
       this.npcSprites = [];
       this.parkedCar = null;
       this.carHintText = null;
+      this.tiledObstacleLayer = null;
+      this.tiledCollider = null;
 
-      this.physics.world.setBounds(0, 0, 1600, 1200);
-      this.cameras.main.setBounds(0, 0, 1600, 1200);
+      this.physics.world.setBounds(0, 0, 1600, 1216);
+      this.cameras.main.setBounds(0, 0, 1600, 1216);
 
-      // Global Capture abschalten & SPACE aus Phaser entfernen, damit Leerzeichen in Textfeldern funktionieren!
+      // Leertaste niemals global durch Phaser blockieren (damit Chat & Briefe normal funktionieren!)
       this.input.keyboard.disableGlobalCapture();
       this.cursors = this.input.keyboard.createCursorKeys();
       this.input.keyboard.removeKey(Phaser.Input.Keyboard.KeyCodes.SPACE, true);
@@ -901,7 +998,64 @@
         });
       };
 
+      // Versucht Tiled-Karte zu bauen, falls assets/marktplatz.json hochgeladen wurde
+      this.tryBuildTiledMarktplatz = () => {
+        if (!this.cache.tilemap.exists('map_marktplatz')) return false;
+        try {
+          const map = this.make.tilemap({ key: 'map_marktplatz' });
+          const addedTilesets = [];
+          map.tilesets.forEach(ts => {
+            const lower = (ts.name || '').toLowerCase();
+            let imgKey = 'ts_summer';
+            if (lower.includes('bridge')) imgKey = 'ts_bridges';
+            else if (lower.includes('winter')) imgKey = 'ts_winter';
+            else if (lower.includes('autumn')) imgKey = 'ts_autumn';
+            else if (lower.includes('spring')) imgKey = 'ts_spring';
+            else if (lower.includes('inside')) imgKey = 'ts_inside';
+            if (this.textures.exists(imgKey)) {
+              const added = map.addTilesetImage(ts.name, imgKey);
+              if (added) addedTilesets.push(added);
+            }
+          });
+
+          if (addedTilesets.length === 0) return false;
+
+          const scaleFactor = (map.tileWidth === 16) ? 2 : 1;
+          const boden = map.getLayer('Boden') ? map.createLayer('Boden', addedTilesets, 0, 0) : null;
+          const deko = map.getLayer('Deko') ? map.createLayer('Deko', addedTilesets, 0, 0) : null;
+          const hindernisse = map.getLayer('Hindernisse') ? map.createLayer('Hindernisse', addedTilesets, 0, 0) : null;
+
+          if (!boden) return false;
+
+          boden.setScale(scaleFactor).setDepth(0);
+          this.worldGroup.add(boden);
+
+          if (deko) {
+            deko.setScale(scaleFactor).setDepth(1);
+            this.worldGroup.add(deko);
+          }
+          if (hindernisse) {
+            hindernisse.setScale(scaleFactor).setDepth(2);
+            hindernisse.setCollisionByExclusion([-1]);
+            this.worldGroup.add(hindernisse);
+            this.tiledObstacleLayer = hindernisse;
+            if (this.myOwl) {
+              this.tiledCollider = this.physics.add.collider(this.myOwl, hindernisse);
+            }
+          }
+          return true;
+        } catch (err) {
+          console.warn('Tiled-Karte noch nicht aktiv, nutze Standard-Boden:', err);
+          return false;
+        }
+      };
+
       this.buildWorldMap = () => {
+        if (this.tiledCollider) {
+          this.tiledCollider.destroy();
+          this.tiledCollider = null;
+        }
+        this.tiledObstacleLayer = null;
         this.worldGroup.clear(true, true);
         this.obstacles.clear(true, true);
         this.npcSprites.forEach(n => n.destroy());
@@ -910,7 +1064,7 @@
         if (this.carHintText) { this.carHintText.destroy(); this.carHintText = null; }
 
         if (myPlayer.zone.startsWith('baumhaus_')) {
-          const bg = this.add.tileSprite(800, 600, 1600, 1200, 'tile_wood').setDepth(0);
+          const bg = this.add.tileSprite(800, 608, 1600, 1216, 'tile_wood').setDepth(0);
           this.worldGroup.add(bg);
           const rug = this.add.rectangle(800, 620, 260, 160, 0x96281b).setStrokeStyle(6, 0xf1c40f).setDepth(1);
           this.worldGroup.add(rug);
@@ -926,14 +1080,31 @@
             this.worldGroup.add(lbl);
           });
         } else {
-          const groundKey = (myPlayer.zone === 'Schneeeulen') ? 'tile_snow' : 'tile_grass';
-          const ground = this.add.tileSprite(800, 600, 1600, 1200, groundKey).setDepth(0);
-          this.worldGroup.add(ground);
+          const usedTiled = (myPlayer.zone === 'marktplatz') && this.tryBuildTiledMarktplatz();
 
-          const roadV = this.add.tileSprite(800, 600, 128, 1200, 'tile_cobble').setDepth(1);
-          const roadH = this.add.tileSprite(800, 600, 1600, 128, 'tile_cobble').setDepth(1);
-          const plaza = this.add.tileSprite(800, 600, 320, 320, 'tile_cobble').setDepth(1);
-          this.worldGroup.add(roadV); this.worldGroup.add(roadH); this.worldGroup.add(plaza);
+          if (!usedTiled) {
+            const groundKey = (myPlayer.zone === 'Schneeeulen') ? 'tile_snow' : 'tile_grass';
+            const ground = this.add.tileSprite(800, 608, 1600, 1216, groundKey).setDepth(0);
+            this.worldGroup.add(ground);
+
+            const roadV = this.add.tileSprite(800, 608, 128, 1216, 'tile_cobble').setDepth(1);
+            const roadH = this.add.tileSprite(800, 608, 1600, 128, 'tile_cobble').setDepth(1);
+            const plaza = this.add.tileSprite(800, 608, 320, 320, 'tile_cobble').setDepth(1);
+            this.worldGroup.add(roadV);
+            this.worldGroup.add(roadH);
+            this.worldGroup.add(plaza);
+
+            const treeCoords = [
+              [220, 220], [1380, 240], [200, 960], [1360, 950],
+              [620, 200], [980, 200], [620, 980], [980, 980]
+            ];
+            treeCoords.forEach(([tx, ty]) => {
+              const t = this.obstacles.create(tx, ty, 'tree_clean');
+              t.setDisplaySize(115, 130).setDepth(ty);
+              t.setBodySize(40, 30).setOffset(38, 85);
+              t.refreshBody();
+            });
+          }
 
           const fountain = this.obstacles.create(800, 580, 'fountain_clean');
           fountain.setDisplaySize(130, 130).setDepth(580);
@@ -957,30 +1128,17 @@
           };
 
           if (myPlayer.zone === 'marktplatz') {
-            // Auf dem Marktplatz stehen alle 4 Häuser-Stile rund um den Platz!
             placeHouse(420, 340, 'house_1_clean');
             placeHouse(1180, 340, 'house_3_clean');
             placeHouse(420, 820, 'house_4_clean');
             placeHouse(1180, 820, 'house_2_clean');
           } else {
-            // In den Clan-Dörfern wächst das Dorf im passenden Clan-Stil mit dem Level
             const styleKey = clanHouses[myPlayer.zone] || 'house_1_clean';
             placeHouse(420, 340, styleKey);
             placeHouse(1180, 340, styleKey);
             if (vLevel >= 2) placeHouse(420, 820, styleKey);
             if (vLevel >= 3) placeHouse(1180, 820, styleKey);
           }
-
-          const treeCoords = [
-            [220, 220], [1380, 240], [200, 960], [1360, 950],
-            [620, 200], [980, 200], [620, 980], [980, 980]
-          ];
-          treeCoords.forEach(([tx, ty]) => {
-            const t = this.obstacles.create(tx, ty, 'tree_clean');
-            t.setDisplaySize(115, 130).setDepth(ty);
-            t.setBodySize(40, 30).setOffset(38, 85);
-            t.refreshBody();
-          });
 
           if (myPlayer.zone === 'marktplatz') {
             const carTex = this.has4WayCar ? 'car_sheet_clean' : 'car_clean';
@@ -997,6 +1155,7 @@
           }
         }
 
+        // Kurze Multiple-Choice-Quest-NPCs
         allQuests.filter(q => q.zone === myPlayer.zone).forEach(q => {
           const npc = createOwlContainer(this, q.x, q.y, {
             name: '❗ ' + q.npcName,
@@ -1010,6 +1169,21 @@
           npc.on('pointerdown', () => openQuest(q));
           this.npcSprites.push(npc);
         });
+
+        // Große HTML-Übungs-NPCs (bringen Punkte fürs Dorf/Haus)
+        EXERCISE_NPCS.filter(ex => ex.zone === myPlayer.zone).forEach(ex => {
+          const npc = createOwlContainer(this, ex.x, ex.y, {
+            name: '📜 ' + ex.npcName,
+            featherColor: 'white',
+            scarfColor: 'purple',
+            hatType: 'wizard'
+          });
+          npc.setDepth(ex.y);
+          npc.setSize(52, 60);
+          npc.setInteractive({ useHandCursor: true });
+          npc.on('pointerdown', () => openExercise(ex));
+          this.npcSprites.push(npc);
+        });
       };
 
       this.buildWorldMap();
@@ -1020,11 +1194,16 @@
       this.myOwl.body.setSize(26, 20).setOffset(-13, 10);
       this.myOwl.body.setCollideWorldBounds(true);
       this.physics.add.collider(this.myOwl, this.obstacles);
+      if (this.tiledObstacleLayer && !this.tiledCollider) {
+        this.tiledCollider = this.physics.add.collider(this.myOwl, this.tiledObstacleLayer);
+      }
 
       this.cameras.main.startFollow(this.myOwl, true, 0.1, 0.1);
 
       this.input.on('pointerdown', () => {
-        if (document.activeElement) document.activeElement.blur();
+        if (document.activeElement && document.activeElement.tagName.toLowerCase() !== 'iframe') {
+          document.activeElement.blur();
+        }
         syncKeyboardFocus();
       });
 
@@ -1125,6 +1304,8 @@
         log.appendChild(line);
         log.scrollTop = log.scrollHeight;
 
+        if (data.id === 'system') return;
+
         let targetOwl = null;
         if (data.id === socket.id || (myPlayer && data.name && data.name.toLowerCase() === myPlayer.name.toLowerCase())) {
           targetOwl = this.myOwl;
@@ -1146,6 +1327,7 @@
         myPlayer.stone = updated.stone;
         myPlayer.feathers = updated.feathers;
         myPlayer.furniture = updated.furniture || [];
+        myPlayer.exerciseScores = updated.exerciseScores || {};
         updateHUD();
         if (myPlayer.zone.startsWith('baumhaus_')) this.buildWorldMap();
       });
@@ -1274,9 +1456,10 @@
 
     window.addEventListener('keydown', (e) => {
       const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-      const isTyping = (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select');
+      const isTyping = (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || activeTag === 'iframe');
+      const exModalOpen = document.getElementById('exercise-modal').style.display === 'flex';
 
-      if (e.code === 'Space' && !isTyping) {
+      if (e.code === 'Space' && !isTyping && !exModalOpen) {
         e.preventDefault();
         if (currentScene && currentScene.toggleCar) {
           currentScene.toggleCar();
@@ -1284,7 +1467,7 @@
         return;
       }
 
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !exModalOpen) {
         const input = document.getElementById('chat-input');
         if (document.activeElement === input) {
           if (input.value.trim() !== '') {
