@@ -84,7 +84,8 @@ async function saveOwlData(profile) {
     feathers: profile.feathers || 0,
     completedQuests: profile.completedQuests || [],
     exerciseScores: profile.exerciseScores || {},
-    furniture: profile.furniture || []
+    furniture: profile.furniture || [],
+    roomsBuilt: profile.roomsBuilt || 1
   };
   fallbackDB[key] = cleanProfile;
   if (supabase) {
@@ -157,7 +158,8 @@ io.on('connection', (socket) => {
         feathers: 15,
         completedQuests: [],
         exerciseScores: {},
-        furniture: []
+        furniture: [],
+        roomsBuilt: 1
       };
       await saveOwlData(profile);
     }
@@ -165,6 +167,7 @@ io.on('connection', (socket) => {
     if (!profile.furniture) profile.furniture = [];
     if (!profile.completedQuests) profile.completedQuests = [];
     if (!profile.exerciseScores) profile.exerciseScores = {};
+    if (!profile.roomsBuilt) profile.roomsBuilt = 1;
 
     removeDuplicateByName(cleanName, socket.id);
 
@@ -420,12 +423,64 @@ io.on('connection', (socket) => {
     p.furniture.push({
       type: item.type,
       label: item.label,
-      x: 300 + (p.furniture.length * 70) % 360,
-      y: 260 + Math.floor((p.furniture.length * 70) / 360) * 70
+      x: 560 + (p.furniture.length * 75) % 440,
+      y: 520 + Math.floor((p.furniture.length * 75) / 440) * 80
     });
 
     await saveOwlData(p);
     socket.emit('updateInventory', p);
+  });
+
+  // 8b. Möbel-Position im Baumhaus per Drag & Drop speichern
+  socket.on('moveFurniture', async (data) => {
+    const p = activePlayers[socket.id];
+    if (!p || !p.furniture) return;
+    const index = parseInt(data.index, 10);
+    if (p.furniture[index]) {
+      p.furniture[index].x = Math.max(120, Math.min(1480, parseInt(data.x, 10) || 600));
+      p.furniture[index].y = Math.max(120, Math.min(1100, parseInt(data.y, 10) || 600));
+      await saveOwlData(p);
+      socket.emit('updateInventory', p);
+    }
+  });
+
+  // 8c. Neues Zimmer (Wände & Boden) im eigenen Baumhaus anbauen
+  socket.on('buildRoom', async (callback) => {
+    const p = activePlayers[socket.id];
+    if (!p) return;
+
+    if (!p.roomsBuilt) p.roomsBuilt = 1;
+    if (p.roomsBuilt >= 4) {
+      if (callback) callback({ success: false, error: 'Dein Baumhaus hat bereits alle 4 Zimmer ausgebaut!' });
+      return;
+    }
+
+    const costFeathers = p.roomsBuilt * 15;
+    const costWood = p.roomsBuilt * 5;
+
+    if (p.feathers < costFeathers || p.wood < costWood) {
+      if (callback) {
+        callback({
+          success: false,
+          error: `Du brauchst ${costFeathers} Goldfedern und ${costWood} Holz für das nächste Zimmer!`
+        });
+      }
+      return;
+    }
+
+    p.feathers -= costFeathers;
+    p.wood -= costWood;
+    p.roomsBuilt += 1;
+
+    await saveOwlData(p);
+    socket.emit('updateInventory', p);
+    io.emit('playerChatted', {
+      id: 'system',
+      name: '🔨 Baumhaus-Ausbau',
+      message: `${p.name} hat ein neues Zimmer angebaut (jetzt ${p.roomsBuilt} Zimmer)!`
+    });
+
+    if (callback) callback({ success: true, roomsBuilt: p.roomsBuilt });
   });
 
   // 9. Eulen-Postsystem
