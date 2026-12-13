@@ -854,34 +854,11 @@
       wCtx.fillStyle = '#734b28'; wCtx.fillRect(0, 15, 32, 2); wCtx.fillRect(0, 30, 32, 2);
       woodTex.refresh();
 
-      if (!scene.textures.exists('house_clean')) {
-        const tex = scene.textures.createCanvas('house_clean', 160, 144);
-        const ctx = tex.context;
-        ctx.fillStyle = '#f5e6cc'; ctx.fillRect(20, 64, 120, 68);
-        ctx.fillStyle = '#5c3a21'; ctx.fillRect(18, 64, 124, 6); ctx.fillRect(18, 126, 124, 6);
-        for (let row = 0; row < 48; row += 4) {
-          const inset = Math.floor((48 - row) * 0.9);
-          ctx.fillStyle = (row % 8 === 0) ? '#c2921a' : '#e1b12c';
-          ctx.fillRect(10 + inset, 18 + row, 140 - inset * 2, 4);
-        }
-        ctx.fillStyle = '#795548'; ctx.fillRect(70, 90, 20, 38);
-        ctx.fillStyle = '#81ecec'; ctx.fillRect(32, 86, 20, 20); ctx.fillRect(108, 86, 20, 20);
-        tex.refresh();
-      }
-
       if (!scene.textures.exists('tree_clean')) {
         const tex = scene.textures.createCanvas('tree_clean', 96, 112);
         const ctx = tex.context;
         ctx.fillStyle = '#5c3a21'; ctx.fillRect(38, 64, 20, 38);
         ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(48, 44, 34, 0, Math.PI * 2); ctx.fill();
-        tex.refresh();
-      }
-
-      if (!scene.textures.exists('fountain_clean')) {
-        const tex = scene.textures.createCanvas('fountain_clean', 112, 112);
-        const ctx = tex.context;
-        ctx.fillStyle = '#95a5a6'; ctx.beginPath(); ctx.arc(56, 56, 48, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(56, 56, 36, 0, Math.PI * 2); ctx.fill();
         tex.refresh();
       }
 
@@ -957,11 +934,6 @@
       this.load.on('loaderror', () => {});
 
       this.load.image('raw_owl_sheet', 'assets/owl_sheet.png');
-      this.load.image('raw_house_1', 'assets/house_1.png');
-      this.load.image('raw_house_2', 'assets/house_2.png');
-      this.load.image('raw_house_3', 'assets/house_3.png');
-      this.load.image('raw_house_4', 'assets/house_4.png');
-      this.load.image('raw_fountain', 'assets/fountain.png');
       this.load.image('raw_tree', 'assets/tree.png');
       this.load.image('raw_car_sheet', 'assets/car_sheet.png');
       this.load.image('raw_furniture', 'assets/furniture.png');
@@ -986,11 +958,6 @@
       this.hasFurnitureSheet = prepareFurnitureSheet(this);
       this.hasRoomTilesSheet = prepareRoomTilesSheet(this);
 
-      makeBackgroundTransparent(this, 'raw_house_1', 'house_1_clean');
-      makeBackgroundTransparent(this, 'raw_house_2', 'house_2_clean');
-      makeBackgroundTransparent(this, 'raw_house_3', 'house_3_clean');
-      makeBackgroundTransparent(this, 'raw_house_4', 'house_4_clean');
-      makeBackgroundTransparent(this, 'raw_fountain', 'fountain_clean');
       makeBackgroundTransparent(this, 'raw_tree', 'tree_clean');
 
       generateFallbackTextures(this);
@@ -1105,7 +1072,6 @@
           colliderWall.setDisplaySize(ww, wh).setVisible(false).refreshBody();
         };
 
-        // Obere Wand (mit optionalem Durchgang nach oben)
         if (openDoors.top) {
           const segW = (rw - doorGap) / 2;
           addWallBlock(rx - halfW + segW / 2, ry - halfH, segW, wallThickness, true);
@@ -1114,7 +1080,6 @@
           addWallBlock(rx, ry - halfH, rw, wallThickness, true);
         }
 
-        // Untere Wand (mit optionalem Durchgang nach unten)
         if (openDoors.bottom) {
           const segW = (rw - doorGap) / 2;
           addWallBlock(rx - halfW + segW / 2, ry + halfH, segW, wallThickness, false);
@@ -1123,7 +1088,6 @@
           addWallBlock(rx, ry + halfH, rw, wallThickness, false);
         }
 
-        // Linke Wand (mit optionalem Durchgang nach links)
         if (openDoors.left) {
           const segH = (rh - doorGap) / 2;
           addWallBlock(rx - halfW, ry - halfH + segH / 2, wallThickness, segH, false);
@@ -1132,7 +1096,6 @@
           addWallBlock(rx - halfW, ry, wallThickness, rh + wallThickness, false);
         }
 
-        // Rechte Wand (mit optionalem Durchgang nach rechts)
         if (openDoors.right) {
           const segH = (rh - doorGap) / 2;
           addWallBlock(rx + halfW, ry - halfH + segH / 2, wallThickness, segH, false);
@@ -1234,26 +1197,22 @@
           const roomW = 460;
           const roomH = 380;
 
-          // Zimmer 1 (Hauptraum unten links)
           this.buildTreehouseRoomBox(570, 740, roomW, roomH, {
             right: rooms >= 2,
             top: rooms >= 3
           });
-          // Zimmer 2 (Anbau rechts)
           if (rooms >= 2) {
             this.buildTreehouseRoomBox(570 + roomW, 740, roomW, roomH, {
               left: true,
               top: rooms >= 4
             });
           }
-          // Zimmer 3 (Anbau oben links)
           if (rooms >= 3) {
             this.buildTreehouseRoomBox(570, 740 - roomH, roomW, roomH, {
               bottom: true,
               right: rooms >= 4
             });
           }
-          // Zimmer 4 (Anbau oben rechts)
           if (rooms >= 4) {
             this.buildTreehouseRoomBox(570 + roomW, 740 - roomH, roomW, roomH, {
               bottom: true,
@@ -1266,7 +1225,6 @@
           }).setOrigin(0.5).setDepth(2000);
           this.worldGroup.add(hintBanner);
 
-          // Zuordnung der Möbeltypen zu den 9 Sprites in furniture.png
           const fFrames = {
             fireplace: 0,
             bookshelf: 1,
@@ -1292,7 +1250,6 @@
               fObj = this.add.rectangle(fx, fy, 64, 64, 0x5c3a21).setStrokeStyle(3, 0xf3e5ab);
             }
 
-            // Teppiche liegen flach am Boden, alle anderen Möbel sortieren nach Y-Tiefe
             fObj.setDepth(item.type === 'carpet' ? 1 : fy);
             fObj.setInteractive({ draggable: true, useHandCursor: true });
 
@@ -1339,40 +1296,7 @@
             });
           }
 
-          const fountain = this.obstacles.create(800, 580, 'fountain_clean');
-          fountain.setDisplaySize(130, 130).setDepth(580);
-          fountain.setBodySize(84, 70);
-          fountain.refreshBody();
-
-          const vLevel = (villageData[myPlayer.zone] && villageData[myPlayer.zone].level) || 1;
-          const clanHouses = {
-            'Waldkäuze': 'house_1_clean',
-            'Schneeeulen': 'house_2_clean',
-            'Schleiereulen': 'house_3_clean',
-            'Uhus': 'house_4_clean'
-          };
-
-          const placeHouse = (x, y, texKey) => {
-            const finalKey = this.textures.exists(texKey) ? texKey : 'house_clean';
-            const h = this.obstacles.create(x, y, finalKey);
-            h.setDisplaySize(195, 195).setDepth(y);
-            h.setBodySize(135, 75).setOffset(30, 95);
-            h.refreshBody();
-          };
-
-          if (myPlayer.zone === 'marktplatz') {
-            placeHouse(420, 340, 'house_1_clean');
-            placeHouse(1180, 340, 'house_3_clean');
-            placeHouse(420, 820, 'house_4_clean');
-            placeHouse(1180, 820, 'house_2_clean');
-          } else {
-            const styleKey = clanHouses[myPlayer.zone] || 'house_1_clean';
-            placeHouse(420, 340, styleKey);
-            placeHouse(1180, 340, styleKey);
-            if (vLevel >= 2) placeHouse(420, 820, styleKey);
-            if (vLevel >= 3) placeHouse(1180, 820, styleKey);
-          }
-
+          // Das gemeinsame Cabrio auf dem Marktplatz bleibt erhalten!
           if (myPlayer.zone === 'marktplatz') {
             const carTex = this.has4WayCar ? 'car_sheet_clean' : 'car_clean';
             this.parkedCar = this.add.sprite(sharedCarState.x, sharedCarState.y, carTex, this.has4WayCar ? (sharedCarState.dir || 2) : undefined);
