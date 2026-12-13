@@ -424,21 +424,29 @@ io.on('connection', (socket) => {
       type: item.type,
       label: item.label,
       x: 560 + (p.furniture.length * 75) % 440,
-      y: 520 + Math.floor((p.furniture.length * 75) / 440) * 80
+      y: 620 + Math.floor((p.furniture.length * 75) / 440) * 80,
+      rot: 0
     });
 
     await saveOwlData(p);
     socket.emit('updateInventory', p);
   });
 
-  // 8b. Möbel-Position im Baumhaus per Drag & Drop speichern
+  // 8b. Möbel-Position & Drehung (rot: 0..3) im Baumhaus speichern
   socket.on('moveFurniture', async (data) => {
     const p = activePlayers[socket.id];
     if (!p || !p.furniture) return;
     const index = parseInt(data.index, 10);
     if (p.furniture[index]) {
-      p.furniture[index].x = Math.max(120, Math.min(1480, parseInt(data.x, 10) || 600));
-      p.furniture[index].y = Math.max(120, Math.min(1100, parseInt(data.y, 10) || 600));
+      if (typeof data.x === 'number') {
+        p.furniture[index].x = Math.max(120, Math.min(1480, Math.round(data.x)));
+      }
+      if (typeof data.y === 'number') {
+        p.furniture[index].y = Math.max(120, Math.min(1100, Math.round(data.y)));
+      }
+      if (typeof data.rot === 'number') {
+        p.furniture[index].rot = ((Math.round(data.rot) % 4) + 4) % 4;
+      }
       await saveOwlData(p);
       socket.emit('updateInventory', p);
     }
