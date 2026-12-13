@@ -224,7 +224,7 @@
     <!-- 2. MÖBEL-LADEN -->
     <div id="shop-modal" class="modal-box">
       <h2 style="margin-top:0; color:#5c3a21;">🛋️ Baumhaus-Einrichtung</h2>
-      <p style="font-size:13px;">Kaufe Möbel mit Goldfedern (🪶). Im <strong>„🏠 Baumhaus“</strong> kannst du sie danach frei mit der Maus verschieben!</p>
+      <p style="font-size:13px;">Kaufe Möbel mit Goldfedern (🪶). Im <strong>„🏠 Baumhaus“</strong> kannst du sie per Maus verschieben und mit <strong>Rechtsklick</strong> oder <strong>Taste R</strong> drehen!</p>
       <div class="row">
         <div>
           <button class="quest-option" onclick="buyItem('fireplace', 'Gemütlicher Kamin', 15)">🔥 Kamin (15 🪶)</button>
@@ -400,12 +400,30 @@
       }
     });
 
+    function isAnyModalOpen() {
+      let open = false;
+      document.querySelectorAll('.modal-box').forEach(m => {
+        if (m.style.display && m.style.display !== 'none') open = true;
+      });
+      return open;
+    }
+
     function isModalOrInputActive() {
+      if (!document.hasFocus()) return true;
       const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'iframe') return true;
-      const exModal = document.getElementById('exercise-modal');
-      if (exModal && exModal.style.display === 'flex') return true;
+      if (isAnyModalOpen()) return true;
       return false;
+    }
+
+    function hardStopMovement() {
+      if (!currentScene) return;
+      if (currentScene.input && currentScene.input.keyboard) {
+        currentScene.input.keyboard.resetKeys();
+      }
+      if (currentScene.myOwl && currentScene.myOwl.body) {
+        currentScene.myOwl.body.setVelocity(0, 0);
+      }
     }
 
     function syncKeyboardFocus() {
@@ -414,14 +432,23 @@
       const blocked = isModalOrInputActive();
       currentScene.input.keyboard.enabled = !blocked;
       if (blocked) {
-        currentScene.input.keyboard.resetKeys();
-        if (currentScene.myOwl && currentScene.myOwl.body) {
-          currentScene.myOwl.body.setVelocity(0, 0);
-        }
+        hardStopMovement();
       }
     }
     document.addEventListener('focusin', syncKeyboardFocus);
     document.addEventListener('focusout', () => setTimeout(syncKeyboardFocus, 10));
+    window.addEventListener('blur', () => {
+      hardStopMovement();
+      syncKeyboardFocus();
+    });
+    window.addEventListener('focus', () => {
+      hardStopMovement();
+      syncKeyboardFocus();
+    });
+    document.addEventListener('visibilitychange', () => {
+      hardStopMovement();
+      syncKeyboardFocus();
+    });
 
     const BASE_QUESTS = [
       {
@@ -466,7 +493,6 @@
     ];
     let allQuests = [...BASE_QUESTS];
 
-    // Große interaktive HTML-Übungen (beliebig erweiterbar!)
     const EXERCISE_NPCS = [
       {
         id: 'ex_irgendein_stadt_land',
@@ -538,6 +564,7 @@
       document.getElementById('exercise-iframe').src = '';
       document.querySelectorAll('.modal-box').forEach(m => m.style.display = 'none');
       if (document.activeElement) document.activeElement.blur();
+      hardStopMovement();
       syncKeyboardFocus();
     }
 
@@ -557,7 +584,6 @@
       syncKeyboardFocus();
     }
 
-    // Empfängt das Ergebnis aus dem iFrame nach Abschluss der Übung
     window.addEventListener('message', (event) => {
       if (!event.data || event.data.type !== 'DAF_EXERCISE_COMPLETED') return;
       socket.emit('completeExercise', event.data, (res) => {
@@ -574,20 +600,24 @@
     });
 
     function donateToVillage() {
+      hardStopMovement();
       if (myPlayer.wood > 0) {
         socket.emit('contributeVillage', { type: 'wood' });
       } else if (myPlayer.stone > 0) {
         socket.emit('contributeVillage', { type: 'stone' });
       } else {
         alert('Du hast weder Holz noch Stein! Löse zuerst eine Aufgabe bei einer NPC-Eule.');
+        hardStopMovement();
       }
     }
 
     function buildTreehouseRoom() {
       if (!myPlayer) return;
+      hardStopMovement();
       const currentRooms = myPlayer.roomsBuilt || 1;
       if (currentRooms >= 4) {
         alert('Dein Baumhaus ist bereits maximal ausgebaut (4 Zimmer)!');
+        hardStopMovement();
         return;
       }
       const costF = currentRooms * 15;
@@ -595,6 +625,7 @@
 
       if (confirm(`Möchtest du ein neues Zimmer (Wände & Boden) an dein Baumhaus anbauen?\n\nKosten: ${costF} Goldfedern (🪶) & ${costW} Holz (🪵)\n(Aktuell: ${currentRooms} Zimmer)`)) {
         socket.emit('buildRoom', (res) => {
+          hardStopMovement();
           if (!res) return;
           if (!res.success) {
             alert(res.error);
@@ -607,12 +638,15 @@
               currentScene.buildWorldMap();
             }
           }
+          hardStopMovement();
         });
       }
+      hardStopMovement();
     }
 
     function changeZone(newZone) {
       if (!myPlayer || !currentScene) return;
+      hardStopMovement();
       myPlayer.zone = (newZone === 'baumhaus') ? ('baumhaus_' + myPlayer.name) : newZone;
       myPlayer.x = (newZone === 'baumhaus') ? 650 : 780;
       myPlayer.y = (newZone === 'baumhaus') ? 600 : 660;
@@ -630,6 +664,7 @@
       document.getElementById('quest-npc-name').innerText = '🦉 ' + quest.npcName;
       document.getElementById('quest-story').innerText = quest.story;
       document.getElementById('quest-feedback').innerText = '';
+      syncKeyboardFocus();
       const optDiv = document.getElementById('quest-options');
       optDiv.innerHTML = '';
 
@@ -657,14 +692,29 @@
       });
     }
 
-    function openShop() { closeModals(); document.getElementById('shop-modal').style.display = 'block'; }
+    function openShop() {
+      closeModals();
+      document.getElementById('shop-modal').style.display = 'block';
+      syncKeyboardFocus();
+    }
     function buyItem(type, label, cost) {
-      if (myPlayer.feathers < cost) { alert('Nicht genug Goldfedern!'); return; }
+      hardStopMovement();
+      if (myPlayer.feathers < cost) {
+        alert('Nicht genug Goldfedern!');
+        hardStopMovement();
+        return;
+      }
       socket.emit('buyFurniture', { type, label, cost });
-      alert(`${label} gekauft! Gehe oben auf „🏠 Baumhaus“, um es mit der Maus an deinen Wunschplatz zu ziehen.`);
+      alert(`${label} gekauft! Im „🏠 Baumhaus“ kannst du es verschieben und mit Rechtsklick oder R drehen.`);
+      hardStopMovement();
     }
 
-    function openMail() { closeModals(); document.getElementById('mail-modal').style.display = 'block'; showMailTab('in'); }
+    function openMail() {
+      closeModals();
+      document.getElementById('mail-modal').style.display = 'block';
+      showMailTab('in');
+      syncKeyboardFocus();
+    }
     function showMailTab(tab) {
       document.getElementById('mail-tab-in').classList.toggle('active', tab === 'in');
       document.getElementById('mail-tab-out').classList.toggle('active', tab === 'out');
@@ -697,7 +747,11 @@
       });
     }
 
-    function openTeacher() { closeModals(); document.getElementById('teacher-modal').style.display = 'block'; }
+    function openTeacher() {
+      closeModals();
+      document.getElementById('teacher-modal').style.display = 'block';
+      syncKeyboardFocus();
+    }
     function verifyTeacher() {
       const pin = document.getElementById('teacher-pin-input').value;
       socket.emit('teacherLogin', pin, (res) => {
@@ -736,7 +790,7 @@
     }
 
     // ============================================================================
-    // TRANSPARENZ-FILTER & SPRITESHEETS (EULE, AUTO, MÖBEL, ZIMMERWÄNDE)
+    // TRANSPARENZ-FILTER & SPRITESHEETS (EULE, AUTO, 4-RICHTUNGS-MÖBEL, WÄNDE)
     // ============================================================================
     function makeBackgroundTransparent(scene, sourceKey, targetKey) {
       if (!scene.textures.exists(sourceKey)) return false;
@@ -788,8 +842,26 @@
       return true;
     }
 
-    // 3x3 Raster aus furniture.png freistellen & in 9 Einzel-Frames zerlegen
-    function prepareFurnitureSheet(scene) {
+    // 4 Spalten x 8 Zeilen aus furniture_4dir.png (32 Frames: 8 Möbel x 4 Richtungen)
+    function prepare4DirFurnitureSheet(scene) {
+      if (!makeBackgroundTransparent(scene, 'raw_furniture_4dir', 'furniture_4dir_clean')) return false;
+      const tex = scene.textures.get('furniture_4dir_clean');
+      const src = tex.getSourceImage();
+      const cellW = Math.floor(src.width / 4);
+      const cellH = Math.floor(src.height / 8);
+
+      let idx = 0;
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 4; col++) {
+          tex.add(idx, 0, col * cellW, row * cellH, cellW, cellH);
+          idx++;
+        }
+      }
+      return true;
+    }
+
+    // Fallback: Altes 3x3 Raster aus furniture.png
+    function prepareLegacyFurnitureSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_furniture', 'furniture_clean')) return false;
       const tex = scene.textures.get('furniture_clean');
       const src = tex.getSourceImage();
@@ -806,7 +878,7 @@
       return true;
     }
 
-    // 4x3 Raster aus room_tiles.png freistellen & in 12 Einzel-Frames zerlegen
+    // 4x3 Raster aus room_tiles.png
     function prepareRoomTilesSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_room_tiles', 'room_tiles_clean')) return false;
       const tex = scene.textures.get('room_tiles_clean');
@@ -936,6 +1008,7 @@
       this.load.image('raw_owl_sheet', 'assets/owl_sheet.png');
       this.load.image('raw_tree', 'assets/tree.png');
       this.load.image('raw_car_sheet', 'assets/car_sheet.png');
+      this.load.image('raw_furniture_4dir', 'assets/furniture_4dir.png');
       this.load.image('raw_furniture', 'assets/furniture.png');
       this.load.image('raw_room_tiles', 'assets/room_tiles.png');
 
@@ -955,7 +1028,8 @@
 
       this.has4WayOwl = prepare4WayOwlSheet(this);
       this.has4WayCar = prepare4WayCarSheet(this);
-      this.hasFurnitureSheet = prepareFurnitureSheet(this);
+      this.has4DirFurniture = prepare4DirFurnitureSheet(this);
+      this.hasLegacyFurniture = prepareLegacyFurnitureSheet(this);
       this.hasRoomTilesSheet = prepareRoomTilesSheet(this);
 
       makeBackgroundTransparent(this, 'raw_tree', 'tree_clean');
@@ -970,11 +1044,14 @@
       this.carHintText = null;
       this.tiledObstacleLayer = null;
       this.tiledCollider = null;
+      this.activeFurniture = null;
 
       this.physics.world.setBounds(0, 0, 1600, 1216);
       this.cameras.main.setBounds(0, 0, 1600, 1216);
 
-      // Leertaste niemals global durch Phaser blockieren (damit Chat & Briefe normal funktionieren!)
+      // Rechtsklick im Spielfeld erlauben (zum Möbel-Drehen ohne Browser-Kontextmenü)
+      this.input.mouse.disableContextMenu();
+
       this.input.keyboard.disableGlobalCapture();
       this.cursors = this.input.keyboard.createCursorKeys();
       this.input.keyboard.removeKey(Phaser.Input.Keyboard.KeyCodes.SPACE, true);
@@ -1046,6 +1123,55 @@
             this.myOwl.setPosition(myPlayer.x, myPlayer.y);
           }
           this.syncSharedCarVisuals();
+        });
+      };
+
+      // Berechnet den passenden Frame für Möbel + Drehung (0..3)
+      this.getFurnitureFrame = (type, rot) => {
+        const r = ((rot || 0) % 4 + 4) % 4;
+        if (this.has4DirFurniture) {
+          // 4 Spalten x 8 Zeilen (Row 0..7)
+          const rowMap = {
+            fireplace: 0,
+            bookshelf: 1,
+            sofa: 2,
+            bed: 3,
+            chair: 4,
+            table: 5,
+            clock: 6
+          };
+          if (type === 'plant') return 28;  // Row 7, Col 0
+          if (type === 'carpet') return 29; // Row 7, Col 1
+          const row = (rowMap[type] !== undefined) ? rowMap[type] : 1;
+          return row * 4 + r;
+        }
+        const legacyMap = {
+          fireplace: 0, bookshelf: 1, plant: 2, carpet: 3,
+          bed: 4, table: 5, sofa: 6, chair: 7, clock: 8
+        };
+        return (legacyMap[type] !== undefined) ? legacyMap[type] : 1;
+      };
+
+      // Dreht ein bestimmtes Möbelstück um 90° und speichert es
+      this.rotateFurnitureItem = (idx) => {
+        if (!myPlayer || !myPlayer.furniture || !myPlayer.furniture[idx]) return;
+        const item = myPlayer.furniture[idx];
+        item.rot = (((item.rot || 0) + 1) % 4);
+
+        if (this.activeFurniture && this.activeFurniture.idx === idx && this.activeFurniture.sprite) {
+          const spr = this.activeFurniture.sprite;
+          if (this.has4DirFurniture) {
+            spr.setFrame(this.getFurnitureFrame(item.type, item.rot));
+          } else {
+            spr.setAngle(item.rot * 90);
+          }
+        }
+
+        socket.emit('moveFurniture', {
+          index: idx,
+          x: Math.round(item.x || 560),
+          y: Math.round(item.y || 620),
+          rot: item.rot
         });
       };
 
@@ -1155,7 +1281,6 @@
                 if (this.myOwl) this.tiledCollider = this.physics.add.collider(this.myOwl, hindernisse);
               }
             } else {
-              // Gebackenes Bild ist sichtbar -> wir lesen nur noch unsichtbare Kollisionskacheln aus "Hindernisse"
               const obsLayerData = map.getLayer('Hindernisse');
               if (obsLayerData && obsLayerData.data) {
                 const tileSize = map.tileWidth * scaleFactor;
@@ -1185,6 +1310,7 @@
           this.tiledCollider = null;
         }
         this.tiledObstacleLayer = null;
+        this.activeFurniture = null;
         this.worldGroup.clear(true, true);
         this.obstacles.clear(true, true);
         this.npcSprites.forEach(n => n.destroy());
@@ -1220,51 +1346,71 @@
             });
           }
 
-          const hintBanner = this.add.text(570, 955, `🏠 Dein Baumhaus (${rooms}/4 Zimmer) – Ziehe gekaufte Möbel mit der Maus an deinen Wunschplatz!`, {
+          const hintBanner = this.add.text(570, 955, `🏠 Dein Baumhaus (${rooms}/4 Zimmer) – Ziehen zum Platzieren | Rechtsklick oder Taste [R] zum Drehen!`, {
             fontSize: '12px', fontStyle: 'bold', color: '#f3e5ab', stroke: '#000', strokeThickness: 3
           }).setOrigin(0.5).setDepth(2000);
           this.worldGroup.add(hintBanner);
 
-          const fFrames = {
-            fireplace: 0,
-            bookshelf: 1,
-            plant: 2,
-            carpet: 3,
-            bed: 4,
-            table: 5,
-            sofa: 6,
-            chair: 7,
-            clock: 8
-          };
-
           (myPlayer.furniture || []).forEach((item, idx) => {
             const fx = item.x || (460 + (idx % 4) * 75);
             const fy = item.y || (680 + Math.floor(idx / 4) * 75);
+            const rot = item.rot || 0;
             let fObj;
 
-            if (this.hasFurnitureSheet) {
-              const frame = (fFrames[item.type] !== undefined) ? fFrames[item.type] : 1;
+            if (this.has4DirFurniture) {
+              const frame = this.getFurnitureFrame(item.type, rot);
+              fObj = this.add.sprite(fx, fy, 'furniture_4dir_clean', frame);
+              fObj.setDisplaySize(84, 84);
+            } else if (this.hasLegacyFurniture) {
+              const frame = this.getFurnitureFrame(item.type, rot);
               fObj = this.add.sprite(fx, fy, 'furniture_clean', frame);
               fObj.setDisplaySize(76, 76);
+              fObj.setAngle(rot * 90);
             } else {
               fObj = this.add.rectangle(fx, fy, 64, 64, 0x5c3a21).setStrokeStyle(3, 0xf3e5ab);
+              fObj.setAngle(rot * 90);
             }
 
             fObj.setDepth(item.type === 'carpet' ? 1 : fy);
             fObj.setInteractive({ draggable: true, useHandCursor: true });
 
+            let movedDuringDrag = false;
+
+            fObj.on('pointerover', () => {
+              this.activeFurniture = { idx, sprite: fObj };
+            });
+
+            fObj.on('pointerdown', (pointer) => {
+              this.activeFurniture = { idx, sprite: fObj };
+              movedDuringDrag = false;
+              if (pointer.rightButtonDown()) {
+                this.rotateFurnitureItem(idx);
+              }
+            });
+
             fObj.on('drag', (pointer, dragX, dragY) => {
+              if (Math.hypot(dragX - fx, dragY - fy) > 4) {
+                movedDuringDrag = true;
+              }
               fObj.x = dragX;
               fObj.y = dragY;
               fObj.setDepth(item.type === 'carpet' ? 1 : dragY);
             });
 
             fObj.on('dragend', () => {
-              socket.emit('moveFurniture', {
-                index: idx,
-                x: Math.round(fObj.x),
-                y: Math.round(fObj.y)
-              });
+              item.x = Math.round(fObj.x);
+              item.y = Math.round(fObj.y);
+              if (!movedDuringDrag) {
+                // Kurzer Linksklick ohne Ziehen -> ebenfalls um 90° drehen!
+                this.rotateFurnitureItem(idx);
+              } else {
+                socket.emit('moveFurniture', {
+                  index: idx,
+                  x: item.x,
+                  y: item.y,
+                  rot: item.rot || 0
+                });
+              }
             });
 
             this.worldGroup.add(fObj);
@@ -1296,7 +1442,6 @@
             });
           }
 
-          // Das gemeinsame Cabrio auf dem Marktplatz bleibt erhalten!
           if (myPlayer.zone === 'marktplatz') {
             const carTex = this.has4WayCar ? 'car_sheet_clean' : 'car_clean';
             this.parkedCar = this.add.sprite(sharedCarState.x, sharedCarState.y, carTex, this.has4WayCar ? (sharedCarState.dir || 2) : undefined);
@@ -1312,7 +1457,6 @@
           }
         }
 
-        // Kurze Multiple-Choice-Quest-NPCs
         allQuests.filter(q => q.zone === myPlayer.zone).forEach(q => {
           const npc = createOwlContainer(this, q.x, q.y, {
             name: '❗ ' + q.npcName,
@@ -1327,7 +1471,6 @@
           this.npcSprites.push(npc);
         });
 
-        // Große HTML-Übungs-NPCs (bringen Punkte fürs Dorf/Haus)
         EXERCISE_NPCS.filter(ex => ex.zone === myPlayer.zone).forEach(ex => {
           const npc = createOwlContainer(this, ex.x, ex.y, {
             name: '📜 ' + ex.npcName,
@@ -1487,7 +1630,9 @@
         myPlayer.exerciseScores = updated.exerciseScores || {};
         myPlayer.roomsBuilt = updated.roomsBuilt || myPlayer.roomsBuilt || 1;
         updateHUD();
-        if (myPlayer.zone.startsWith('baumhaus_')) this.buildWorldMap();
+        if (myPlayer.zone.startsWith('baumhaus_') && !this.activeFurniture) {
+          this.buildWorldMap();
+        }
       });
 
       socket.on('villageUpdated', (vData) => {
@@ -1505,8 +1650,9 @@
     function updateScene(time) {
       if (!this.myOwl || !myPlayer) return;
 
-      if (!this.input.keyboard.enabled) {
-        this.myOwl.body.setVelocity(0, 0);
+      // Schutz gegen "Sticky Keys": sobald Fokus weg oder Modal/Chat aktiv -> sofort anhalten!
+      if (isModalOrInputActive() || !this.input.keyboard.enabled) {
+        hardStopMovement();
         return;
       }
 
@@ -1615,9 +1761,18 @@
     window.addEventListener('keydown', (e) => {
       const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
       const isTyping = (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || activeTag === 'iframe');
-      const exModalOpen = document.getElementById('exercise-modal').style.display === 'flex';
+      const modalOpen = isAnyModalOpen();
 
-      if (e.code === 'Space' && !isTyping && !exModalOpen) {
+      // Taste R dreht das aktuell ausgewählte/gezogene Möbelstück im Baumhaus um 90°
+      if ((e.key === 'r' || e.key === 'R') && !isTyping && !modalOpen) {
+        if (currentScene && currentScene.activeFurniture && myPlayer && myPlayer.zone.startsWith('baumhaus_')) {
+          e.preventDefault();
+          currentScene.rotateFurnitureItem(currentScene.activeFurniture.idx);
+        }
+        return;
+      }
+
+      if (e.code === 'Space' && !isTyping && !modalOpen) {
         e.preventDefault();
         if (currentScene && currentScene.toggleCar) {
           currentScene.toggleCar();
@@ -1625,7 +1780,7 @@
         return;
       }
 
-      if (e.key === 'Enter' && !exModalOpen) {
+      if (e.key === 'Enter' && !modalOpen) {
         const input = document.getElementById('chat-input');
         if (document.activeElement === input) {
           if (input.value.trim() !== '') {
