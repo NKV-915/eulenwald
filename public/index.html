@@ -29,6 +29,7 @@
     input[type="text"], input[type="password"], select, textarea {
       width: 100%; padding: 8px; border: 2px solid #8b5a2b; border-radius: 6px;
       background: #fffdf5; font-size: 13px; font-weight: bold; color: #2c1e16;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -54,25 +55,32 @@
       border: 3px solid #c89d66; color: #f3e5ab;
       padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: bold;
       pointer-events: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .travel-btns button {
       background: #6f4e37; color: #fff8e7; border: 1px solid #d4a373; padding: 4px 8px;
       border-radius: 4px; cursor: pointer; font-size: 11px; margin-left: 3px; font-weight: bold;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     .travel-btns button:hover { background: #8b5a2b; border-color: #f1c40f; }
 
     #chat-box {
       position: absolute; bottom: 12px; left: 12px; width: 360px;
-      background: rgba(243, 229, 171, 0.94); border: 4px solid #5c3a21;
+      background: rgba(243, 229, 171, 0.96); border: 4px solid #5c3a21;
       border-radius: 8px; padding: 8px; color: #2c1e16; z-index: 20;
       box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     #chat-log {
-      height: 110px; overflow-y: auto; font-size: 12px; line-height: 1.4; margin-bottom: 6px;
+      height: 110px; overflow-y: auto; font-size: 13px; line-height: 1.45; margin-bottom: 6px;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     #chat-input {
       width: 100%; padding: 6px 8px; border: 2px solid #5c3a21; border-radius: 4px;
       background: #fffdf5; font-size: 13px; color: #000;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
 
     #inventory-bar {
@@ -81,6 +89,8 @@
       border: 4px solid #c89d66; border-radius: 8px; padding: 8px 10px;
       color: #f3e5ab; font-size: 12px; display: flex; gap: 7px; align-items: center;
       z-index: 20; box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .inv-slot {
       background: #1e130c; border: 2px solid #8b5a2b; padding: 4px 7px; border-radius: 5px;
@@ -88,6 +98,7 @@
     .ui-btn {
       background: #d35400; color: #fff; border: 2px solid #f39c12; padding: 6px 8px;
       border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 11px;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     .ui-btn:hover { background: #e67e22; }
     .build-btn { background: #27ae60; border-color: #2ecc71; }
@@ -101,11 +112,14 @@
       width: 530px; max-height: 560px; overflow-y: auto;
       background: #f3e5ab; color: #2c1e16; border: 6px solid #5c3a21;
       border-radius: 12px; padding: 20px; z-index: 100; box-shadow: 0 15px 40px rgba(0,0,0,0.9);
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .quest-option {
       display: block; width: 100%; text-align: left; padding: 10px; margin: 6px 0;
       background: #fffdf5; border: 2px solid #8b5a2b; border-radius: 6px;
       cursor: pointer; font-weight: bold; font-size: 13px;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     .quest-option:hover { background: #ffeaa7; }
     .letter-card {
@@ -842,7 +856,6 @@
       return true;
     }
 
-    // 4 Spalten x 8 Zeilen aus furniture_4dir.png (32 Frames: 8 Möbel x 4 Richtungen)
     function prepare4DirFurnitureSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_furniture_4dir', 'furniture_4dir_clean')) return false;
       const tex = scene.textures.get('furniture_4dir_clean');
@@ -860,7 +873,6 @@
       return true;
     }
 
-    // Fallback: Altes 3x3 Raster aus furniture.png
     function prepareLegacyFurnitureSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_furniture', 'furniture_clean')) return false;
       const tex = scene.textures.get('furniture_clean');
@@ -878,7 +890,6 @@
       return true;
     }
 
-    // 4x3 Raster aus room_tiles.png
     function prepareRoomTilesSheet(scene) {
       if (!makeBackgroundTransparent(scene, 'raw_room_tiles', 'room_tiles_clean')) return false;
       const tex = scene.textures.get('room_tiles_clean');
@@ -993,6 +1004,7 @@
         height: 672,
         parent: 'game-wrapper',
         pixelArt: true,
+        roundPixels: true,
         physics: {
           default: 'arcade',
           arcade: { gravity: { y: 0 }, debug: false }
@@ -1012,7 +1024,6 @@
       this.load.image('raw_furniture', 'assets/furniture.png');
       this.load.image('raw_room_tiles', 'assets/room_tiles.png');
 
-      // Optionale Tiled-Karte (lokal gebackenes Gesamtbild + JSON-Kollisionsdaten)
       this.load.image('marktplatz_bg', 'assets/marktplatz_bg.png');
       this.load.tilemapTiledJSON('map_marktplatz', 'assets/marktplatz.json');
       this.load.image('ts_summer', 'assets/tilesets/summer.png');
@@ -1049,7 +1060,6 @@
       this.physics.world.setBounds(0, 0, 1600, 1216);
       this.cameras.main.setBounds(0, 0, 1600, 1216);
 
-      // Rechtsklick im Spielfeld erlauben (zum Möbel-Drehen ohne Browser-Kontextmenü)
       this.input.mouse.disableContextMenu();
 
       this.input.keyboard.disableGlobalCapture();
@@ -1126,11 +1136,9 @@
         });
       };
 
-      // Berechnet den passenden Frame für Möbel + Drehung (0..3)
       this.getFurnitureFrame = (type, rot) => {
         const r = ((rot || 0) % 4 + 4) % 4;
         if (this.has4DirFurniture) {
-          // 4 Spalten x 8 Zeilen (Row 0..7)
           const rowMap = {
             fireplace: 0,
             bookshelf: 1,
@@ -1140,8 +1148,8 @@
             table: 5,
             clock: 6
           };
-          if (type === 'plant') return 28;  // Row 7, Col 0
-          if (type === 'carpet') return 29; // Row 7, Col 1
+          if (type === 'plant') return 28;
+          if (type === 'carpet') return 29;
           const row = (rowMap[type] !== undefined) ? rowMap[type] : 1;
           return row * 4 + r;
         }
@@ -1152,7 +1160,6 @@
         return (legacyMap[type] !== undefined) ? legacyMap[type] : 1;
       };
 
-      // Dreht ein bestimmtes Möbelstück um 90° und speichert es
       this.rotateFurnitureItem = (idx) => {
         if (!myPlayer || !myPlayer.furniture || !myPlayer.furniture[idx]) return;
         const item = myPlayer.furniture[idx];
@@ -1175,7 +1182,6 @@
         });
       };
 
-      // Baut ein Baumhaus-Zimmer mit festen Außenwänden, Holzboden & Durchgängen
       this.buildTreehouseRoomBox = (rx, ry, rw, rh, openDoors) => {
         const floor = this.add.tileSprite(rx, ry, rw, rh, 'tile_wood').setDepth(0);
         this.worldGroup.add(floor);
@@ -1231,7 +1237,6 @@
         }
       };
 
-      // Versucht Tiled-Karte zu bauen (entweder gebackenes Bild + JSON-Kollision oder Tilesets)
       this.tryBuildTiledMarktplatz = () => {
         const hasBakedImg = this.textures.exists('marktplatz_bg');
         const hasJson = this.cache.tilemap.exists('map_marktplatz');
@@ -1318,6 +1323,8 @@
         if (this.parkedCar) { this.parkedCar.destroy(); this.parkedCar = null; }
         if (this.carHintText) { this.carHintText.destroy(); this.carHintText = null; }
 
+        const dpr = Math.max(2, window.devicePixelRatio || 2);
+
         if (myPlayer.zone.startsWith('baumhaus_')) {
           const rooms = myPlayer.roomsBuilt || 1;
           const roomW = 460;
@@ -1347,7 +1354,13 @@
           }
 
           const hintBanner = this.add.text(570, 955, `🏠 Dein Baumhaus (${rooms}/4 Zimmer) – Ziehen zum Platzieren | Rechtsklick oder Taste [R] zum Drehen!`, {
-            fontSize: '12px', fontStyle: 'bold', color: '#f3e5ab', stroke: '#000', strokeThickness: 3
+            fontFamily: 'Arial, Helvetica, sans-serif',
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#f3e5ab',
+            stroke: '#000',
+            strokeThickness: 4,
+            resolution: dpr
           }).setOrigin(0.5).setDepth(2000);
           this.worldGroup.add(hintBanner);
 
@@ -1401,7 +1414,6 @@
               item.x = Math.round(fObj.x);
               item.y = Math.round(fObj.y);
               if (!movedDuringDrag) {
-                // Kurzer Linksklick ohne Ziehen -> ebenfalls um 90° drehen!
                 this.rotateFurnitureItem(idx);
               } else {
                 socket.emit('moveFurniture', {
@@ -1450,7 +1462,13 @@
             this.parkedCar.on('pointerdown', () => this.toggleCar());
 
             this.carHintText = this.add.text(sharedCarState.x, sharedCarState.y - 44, '🚗 Cabrio [Leertaste]', {
-              fontSize: '11px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000', strokeThickness: 3
+              fontFamily: 'Arial, Helvetica, sans-serif',
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: '#f1c40f',
+              stroke: '#000',
+              strokeThickness: 4,
+              resolution: dpr
             }).setOrigin(0.5).setDepth(sharedCarState.y + 1);
 
             this.syncSharedCarVisuals();
@@ -1650,7 +1668,6 @@
     function updateScene(time) {
       if (!this.myOwl || !myPlayer) return;
 
-      // Schutz gegen "Sticky Keys": sobald Fokus weg oder Modal/Chat aktiv -> sofort anhalten!
       if (isModalOrInputActive() || !this.input.keyboard.enabled) {
         hardStopMovement();
         return;
@@ -1744,14 +1761,31 @@
       container.sprite = sprite;
       container.carSprite = carSprite;
 
+      const dpr = Math.max(2, window.devicePixelRatio || 2);
+
       const nameTag = scene.add.text(0, -46, data.name, {
-        fontSize: '12px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 3
+        fontFamily: 'Arial, Helvetica, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#000000',
+        strokeThickness: 4,
+        resolution: dpr
       }).setOrigin(0.5);
       container.add(nameTag);
 
-      const bubbleText = scene.add.text(0, -64, '', {
-        fontSize: '13px', fontStyle: 'bold', color: '#f1c40f', stroke: '#000000', strokeThickness: 4
-      }).setOrigin(0.5);
+      const bubbleText = scene.add.text(0, -68, '', {
+        fontFamily: 'Arial, Helvetica, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fff8d6',
+        backgroundColor: 'rgba(20, 26, 31, 0.85)',
+        padding: { x: 8, y: 4 },
+        stroke: '#000000',
+        strokeThickness: 2,
+        resolution: dpr,
+        wordWrap: { width: 220 }
+      }).setOrigin(0.5, 1);
       container.add(bubbleText);
       container.bubbleText = bubbleText;
 
@@ -1763,7 +1797,6 @@
       const isTyping = (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || activeTag === 'iframe');
       const modalOpen = isAnyModalOpen();
 
-      // Taste R dreht das aktuell ausgewählte/gezogene Möbelstück im Baumhaus um 90°
       if ((e.key === 'r' || e.key === 'R') && !isTyping && !modalOpen) {
         if (currentScene && currentScene.activeFurniture && myPlayer && myPlayer.zone.startsWith('baumhaus_')) {
           e.preventDefault();
