@@ -850,7 +850,10 @@
       const bgR = d[0], bgG = d[1], bgB = d[2];
 
       for (let i = 0; i < d.length; i += 4) {
-        if (Math.abs(d[i] - bgR) < 35 && Math.abs(d[i + 1] - bgG) < 35 && Math.abs(d[i + 2] - bgB) < 35) {
+        const dr = Math.abs(d[i] - bgR);
+        const dg = Math.abs(d[i + 1] - bgG);
+        const db = Math.abs(d[i + 2] - bgB);
+        if ((dr < 45 && dg < 45 && db < 45) || (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235)) {
           d[i + 3] = 0;
         }
       }
@@ -869,6 +872,7 @@
       for (let i = 0; i < 4; i++) {
         tex.add(i, 0, i * frameWidth, 0, frameWidth, frameHeight);
       }
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return true;
     }
 
@@ -886,6 +890,7 @@
           idx++;
         }
       }
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return true;
     }
 
@@ -903,6 +908,7 @@
           idx++;
         }
       }
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return true;
     }
 
@@ -920,6 +926,7 @@
           idx++;
         }
       }
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return true;
     }
 
@@ -1646,7 +1653,13 @@
 
       if (scene.has4WayOwl) {
         sprite = scene.add.sprite(0, 0, 'owl_sheet_clean', data.dir || 0);
-        sprite.setDisplaySize(54, 66);
+        const tex = scene.textures.get('owl_sheet_clean');
+        const frame = tex.get(data.dir || 0);
+        // Proportionale Skalierung ohne Verzerrung (immer exakt 64px hoch)
+        const scale = 64 / frame.height;
+        sprite.setScale(scale);
+        tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+
         const tints = { brown: 0xffffff, white: 0xeef7ff, grey: 0xb2bec3, red: 0xffb899, gold: 0xffeaa7 };
         sprite.setTint(tints[data.featherColor] || 0xffffff);
       } else {
